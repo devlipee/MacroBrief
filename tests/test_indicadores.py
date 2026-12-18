@@ -9,7 +9,7 @@ from macrobrief.banco import (
     salvar_observacoes,
 )
 from macrobrief.coleta import Divulgacao, Expectativa, Observacao
-from macrobrief.indicadores import calcular_surpresas, classificar
+from macrobrief.indicadores import buscar_proximo_ipca, calcular_surpresas, classificar
 
 CONFIG = {
     "series_sgs": {"ipca": 433},
@@ -153,3 +153,29 @@ def test_arredondamento_do_computador_nao_muda_a_classificacao(conexao):
 
     assert s.surpresa == 0.05
     assert s.classificacao == "em linha"
+
+
+def test_proximo_ipca_usa_a_pesquisa_mais_recente(conexao):
+    dezembro, janeiro = date(2026, 12, 1), date(2027, 1, 1)
+    gravar(conexao)
+    gravar(
+        conexao,
+        mes=dezembro,
+        divulgado_em=datetime(2027, 1, 12, 12, tzinfo=UTC),
+        ipca=None,
+        focus=[(date(2026, 12, 10), 0.68), (date(2026, 12, 11), 0.70)],
+    )
+    gravar(conexao, mes=janeiro, divulgado_em=datetime(2027, 2, 11, 12, tzinfo=UTC), ipca=None)
+
+    proximo = buscar_proximo_ipca(conexao, CONFIG, AGORA)
+
+    assert proximo.mes_referencia == dezembro
+    assert (proximo.data_pesquisa, proximo.esperado) == (date(2026, 12, 11), 0.70)
+
+
+def test_proximo_ipca_sem_pesquisa_ou_sem_calendario(conexao):
+    assert buscar_proximo_ipca(conexao, CONFIG, AGORA) is None
+
+    gravar(conexao, divulgado_em=datetime(2027, 1, 12, 12, tzinfo=UTC), ipca=None)
+
+    assert buscar_proximo_ipca(conexao, CONFIG, AGORA).esperado is None

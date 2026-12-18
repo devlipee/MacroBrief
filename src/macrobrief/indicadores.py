@@ -9,6 +9,7 @@ from macrobrief.banco import abrir_banco
 from macrobrief.config import RAIZ, carregar_config
 
 CONSULTA_SURPRESA = RAIZ / "sql" / "surpresa_ipca.sql"
+CONSULTA_PROXIMO = RAIZ / "sql" / "proximo_ipca.sql"
 
 
 @dataclass(frozen=True)
@@ -23,6 +24,16 @@ class Surpresa:
     surpresa: float | None  # em pontos percentuais
     surpresa_padronizada: float | None  # em desvios-padrão do Focus
     classificacao: str | None
+
+
+@dataclass(frozen=True)
+class ProximoIpca:
+    """Próxima divulgação do IPCA e o que o mercado espera até agora."""
+
+    mes_referencia: date
+    divulgado_em: datetime
+    data_pesquisa: date | None
+    esperado: float | None
 
 
 def classificar(surpresa: float, tolerancia: float) -> str:
@@ -44,6 +55,27 @@ def calcular_surpresas(
     }
     linhas = conexao.execute(CONSULTA_SURPRESA.read_text(encoding="utf-8"), parametros)
     return [_montar(linha, config["surpresa"]["tolerancia_pp"]) for linha in linhas]
+
+
+def buscar_proximo_ipca(
+    conexao: sqlite3.Connection, config: dict[str, Any], agora: datetime
+) -> ProximoIpca | None:
+    """Busca a próxima divulgação. Devolve None se o calendário não tiver data futura."""
+    parametros = {
+        "base_calculo": config["focus"]["base_calculo"],
+        "agora": agora.astimezone(UTC).isoformat(timespec="seconds"),
+    }
+    consulta = CONSULTA_PROXIMO.read_text(encoding="utf-8")
+    linha = conexao.execute(consulta, parametros).fetchone()
+    if linha is None:
+        return None
+    pesquisa = linha["data_pesquisa"]
+    return ProximoIpca(
+        mes_referencia=date.fromisoformat(linha["mes_referencia"]),
+        divulgado_em=datetime.fromisoformat(linha["divulgado_em"]),
+        data_pesquisa=date.fromisoformat(pesquisa) if pesquisa else None,
+        esperado=linha["esperado"],
+    )
 
 
 def _montar(linha: sqlite3.Row, tolerancia: float) -> Surpresa:

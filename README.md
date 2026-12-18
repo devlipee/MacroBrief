@@ -21,6 +21,16 @@ Busca o IPCA, o Focus e o calendário do IBGE e grava tudo em `dados/macrobrief.
 .venv\Scripts\python -m macrobrief.atualizar
 ```
 
+## Ver as surpresas do IPCA
+
+Mostra o IPCA realizado, o que o mercado esperava e a diferença, nos últimos 24 meses:
+
+```powershell
+.venv\Scripts\python -m macrobrief.indicadores
+```
+
+As regras de cálculo estão no [dicionário de indicadores](docs/indicadores.md).
+
 ## Rodar os testes
 
 ```powershell

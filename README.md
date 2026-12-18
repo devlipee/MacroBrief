@@ -31,6 +31,14 @@ Mostra o IPCA realizado, o que o mercado esperava e a diferença, nos últimos 2
 
 As regras de cálculo estão no [dicionário de indicadores](docs/indicadores.md).
 
+## Gerar a página
+
+Cria a página em `site/index.html` e uma prévia do e-mail em `dados/previa_email.html`. Os dois podem ser abertos direto no navegador:
+
+```powershell
+.venv\Scripts\python -m macrobrief.boletim
+```
+
 ## Rodar os testes
 
 ```powershell

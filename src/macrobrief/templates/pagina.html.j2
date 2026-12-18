@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MacroBrief: {{ manchete }}</title>
+<meta name="description" content="IPCA de {{ f.mes_por_extenso(ultima.mes_referencia) }}: {{ f.porcentagem(ultima.realizado) }}. O mercado esperava {{ f.porcentagem(ultima.esperado) }}.">
+<meta name="color-scheme" content="light dark">
+<link rel="preload" href="fontes/SchibstedGrotesk-Bold.ttf" as="font" type="font/ttf" crossorigin>
+<style>
+{% include "estilo.css" %}
+</style>
+</head>
+<body>
+<header class="topo">
+  <p class="marca">MacroBrief</p>
+  <p>Atualizado em <time datetime="{{ agora.isoformat(timespec='minutes') }}">{{ f.dia_em_brasilia(agora) }} às {{ f.hora_em_brasilia(agora) }}</time></p>
+</header>
+
+<main>
+  <section class="abertura">
+    <h1>{{ manchete }}</h1>
+    <dl class="numeros">
+      <div><dt>IPCA de {{ f.mes_por_extenso(ultima.mes_referencia) }}</dt><dd>{{ f.porcentagem(ultima.realizado) }}</dd></div>
+      <div><dt>O mercado esperava</dt><dd>{{ f.porcentagem(ultima.esperado) }}</dd></div>
+      <div><dt>Surpresa</dt><dd>{{ f.pontos(ultima.surpresa) }}</dd></div>
+    </dl>
+{% if frequencia %}
+    <p class="frequencia">{{ frequencia }}</p>
+{% endif %}
+    <p class="nota">Divulgado pelo IBGE em {{ f.dia_em_brasilia(ultima.divulgado_em) }}. Expectativa: mediana da pesquisa Focus de {{ f.dia(ultima.data_pesquisa) }}.</p>
+  </section>
+
+  <section aria-labelledby="titulo-grafico">
+    <h2 id="titulo-grafico">Quanto o IPCA fugiu do esperado</h2>
+    <p>Diferença entre o IPCA de cada mês e o que o mercado esperava, em pontos percentuais (p.p.). A linha do zero é a expectativa.</p>
+{% for svg in svgs %}
+    {{ svg | safe }}
+{% endfor %}
+
+    <details>
+      <summary>Ver os {{ surpresas | length }} meses em tabela</summary>
+      <div class="rolagem" tabindex="0" role="region" aria-label="Tabela das surpresas do IPCA">
+        <table>
+          <thead>
+            <tr><th scope="col">Mês</th><th scope="col">IPCA</th><th scope="col">Esperado</th><th scope="col">Surpresa</th><th scope="col">Resultado</th><th scope="col">Pesquisa Focus</th></tr>
+          </thead>
+          <tbody>
+{% for s in surpresas | reverse %}
+            <tr><th scope="row">{{ f.mes_curto(s.mes_referencia) }}</th><td>{{ f.porcentagem(s.realizado) }}</td><td>{{ f.porcentagem(s.esperado) }}</td><td>{{ f.pontos(s.surpresa) }}</td><td>{{ s.classificacao or f.INDISPONIVEL }}</td><td>{{ f.dia(s.data_pesquisa) }}</td></tr>
+{% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="nota">Os valores aparecem arredondados. A surpresa é calculada com todas as casas decimais.</p>
+    </details>
+  </section>
+
+{% if proximo %}
+  <section>
+    <h2>Próximo IPCA</h2>
+    <p class="proximo">O resultado de {{ f.mes_por_extenso(proximo.mes_referencia) }} sai em <strong>{{ f.dia_em_brasilia(proximo.divulgado_em) }}, às {{ f.hora_em_brasilia(proximo.divulgado_em) }}</strong>.
+{% if proximo.esperado is not none %}
+      Até agora, o mercado espera <strong>{{ f.porcentagem(proximo.esperado) }}</strong>, segundo a pesquisa Focus de {{ f.dia(proximo.data_pesquisa) }}.
+{% endif %}
+    </p>
+  </section>
+{% endif %}
+
+  <section>
+    <h2>Como a conta é feita</h2>
+    <p>A surpresa é o IPCA divulgado pelo IBGE menos a mediana das projeções do Boletim Focus. A pesquisa usada é a última que já era pública no dia da divulgação. Diferenças de até {{ f.numero(tolerancia) }} ponto percentual contam como “em linha”.</p>
+    <p>A surpresa mostra quanto o resultado fugiu do esperado, não o motivo.</p>
+    <p><a href="{{ repositorio }}/blob/main/docs/indicadores.md">Leia as regras de cálculo</a> ou <a href="{{ repositorio }}">veja o código no GitHub</a>.</p>
+  </section>
+</main>
+
+<footer>
+  <p>Fontes: Banco Central do Brasil (SGS e Expectativas de Mercado) e IBGE (calendário de divulgações).</p>
+  <p>Conteúdo informativo. Não é recomendação de investimento.</p>
+</footer>
+
+</body>
+</html>

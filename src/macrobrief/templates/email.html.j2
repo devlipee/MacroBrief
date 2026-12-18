@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ manchete }}</title>
+</head>
+<body style="margin:0;padding:0;background:{{ cores['fundo'] }};color:{{ cores['tinta'] }};font-family:'Segoe UI',Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:{{ largura_imagem }}px;text-align:left">
+  <tr><td style="padding-bottom:20px;font-weight:bold">MacroBrief</td></tr>
+  <tr><td><h1 style="margin:0 0 20px;font-size:28px;line-height:1.2">{{ manchete }}</h1></td></tr>
+  <tr><td style="padding-bottom:16px">
+    <table role="presentation" cellpadding="0" cellspacing="0">
+{% for rotulo, valor in [
+  ("IPCA de " ~ f.mes_por_extenso(ultima.mes_referencia), f.porcentagem(ultima.realizado)),
+  ("O mercado esperava", f.porcentagem(ultima.esperado)),
+  ("Surpresa", f.pontos(ultima.surpresa)),
+] %}
+      <tr><td style="padding:2px 20px 2px 0;color:{{ cores['tinta-suave'] }}">{{ rotulo }}</td><td style="padding:2px 0;font-size:18px;font-weight:bold">{{ valor }}</td></tr>
+{% endfor %}
+    </table>
+  </td></tr>
+{% if frequencia %}
+  <tr><td style="padding-bottom:24px">{{ frequencia }}</td></tr>
+{% endif %}
+  <tr><td style="padding-bottom:20px"><img src="{{ url_imagem }}" width="{{ largura_imagem }}" alt="{{ resumo }}" style="display:block;width:100%;max-width:{{ largura_imagem }}px;height:auto;border:0"></td></tr>
+{% if proximo %}
+  <tr><td style="padding-bottom:20px">O próximo IPCA, de {{ f.mes_por_extenso(proximo.mes_referencia) }}, sai em {{ f.dia_em_brasilia(proximo.divulgado_em) }}, às {{ f.hora_em_brasilia(proximo.divulgado_em) }}.{% if proximo.esperado is not none %} Até agora, o mercado espera {{ f.porcentagem(proximo.esperado) }}.{% endif %}</td></tr>
+{% endif %}
+  <tr><td style="padding-bottom:28px"><a href="{{ endereco }}" style="color:{{ cores['abaixo'] }};font-weight:bold">Ver a página completa, com a tabela dos meses</a></td></tr>
+  <tr><td style="padding-top:16px;border-top:1px solid {{ cores['linha'] }};color:{{ cores['tinta-suave'] }};font-size:14px">p.p. = pontos percentuais. Expectativa: mediana da pesquisa Focus de {{ f.dia(ultima.data_pesquisa) }}.<br>Fontes: Banco Central do Brasil (SGS e Expectativas de Mercado) e IBGE (calendário de divulgações).<br>Conteúdo informativo. Não é recomendação de investimento.</td></tr>
+</table>
+</td></tr></table>
+</body>
+</html>

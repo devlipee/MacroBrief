@@ -24,3 +24,7 @@ dolar:
   percentil_dias: 252
   alerta_janela_dias: 60
   alerta_desvios: 2
+
+site:
+  endereco: https://devlipee.github.io/MacroBrief/
+  repositorio: https://github.com/devlipee/MacroBrief

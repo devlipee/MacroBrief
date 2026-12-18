@@ -1,0 +1,135 @@
+"""Monta a página e o e-mail do boletim: python -m macrobrief.boletim"""
+
+import shutil
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from jinja2 import Environment, FileSystemLoader, StrictUndefined
+
+from macrobrief import formatos, grafico
+from macrobrief.banco import abrir_banco
+from macrobrief.config import RAIZ, carregar_config
+from macrobrief.indicadores import ProximoIpca, Surpresa, buscar_proximo_ipca, calcular_surpresas
+
+PASTA_SITE = RAIZ / "site"
+PREVIA_DO_EMAIL = RAIZ / "dados" / "previa_email.html"
+AMBIENTE = Environment(
+    loader=FileSystemLoader(Path(__file__).parent / "templates"),
+    autoescape=True,
+    undefined=StrictUndefined,
+    trim_blocks=True,
+    lstrip_blocks=True,
+)
+
+
+def montar_pagina(
+    surpresas: list[Surpresa],
+    proximo: ProximoIpca | None,
+    config: dict[str, Any],
+    agora: datetime,
+) -> str:
+    """Gera o HTML da página a partir dos indicadores já calculados."""
+    conteudo = _conteudo(surpresas, proximo, config)
+    svgs = [
+        grafico.gerar_svg(surpresas, conteudo["tolerancia"], conteudo["resumo"], formato)
+        for formato in (grafico.CELULAR, grafico.COMPUTADOR)
+    ]
+    return AMBIENTE.get_template("pagina.html.j2").render(
+        **conteudo, surpresas=surpresas, svgs=svgs, agora=agora
+    )
+
+
+def montar_email(
+    surpresas: list[Surpresa],
+    proximo: ProximoIpca | None,
+    config: dict[str, Any],
+    url_imagem: str,
+) -> str:
+    """Gera o HTML do e-mail. O resultado vem em texto, antes da imagem do gráfico."""
+    return AMBIENTE.get_template("email.html.j2").render(
+        **_conteudo(surpresas, proximo, config),
+        url_imagem=url_imagem,
+        largura_imagem=grafico.EMAIL.largura,
+        cores=grafico.CORES_DO_EMAIL,
+    )
+
+
+def _conteudo(
+    surpresas: list[Surpresa], proximo: ProximoIpca | None, config: dict[str, Any]
+) -> dict[str, Any]:
+    """O que a página e o e-mail têm em comum."""
+    if not surpresas:
+        raise ValueError("Não há nenhum IPCA divulgado no banco. Rode macrobrief.atualizar antes.")
+    return {
+        "f": formatos,
+        "manchete": escrever_manchete(surpresas[-1]),
+        "frequencia": escrever_frequencia(surpresas),
+        "resumo": escrever_resumo(surpresas),
+        "ultima": surpresas[-1],
+        "proximo": proximo,
+        "tolerancia": config["surpresa"]["tolerancia_pp"],
+        "endereco": config["site"]["endereco"],
+        "repositorio": config["site"]["repositorio"],
+    }
+
+
+def escrever_manchete(s: Surpresa) -> str:
+    mes = formatos.MESES[s.mes_referencia.month - 1]
+    if s.classificacao is None:
+        return f"O IPCA de {mes} ainda não pode ser comparado com o que o mercado esperava"
+    comparacao = "em linha com o" if s.classificacao == "em linha" else f"{s.classificacao} do"
+    return f"O IPCA de {mes} veio {comparacao} que o mercado esperava"
+
+
+def escrever_frequencia(surpresas: list[Surpresa]) -> str:
+    """Diz se o resultado do último mês é raro ou comum. Vazio se não houver resultado."""
+    classe = surpresas[-1].classificacao
+    if classe is None:
+        return ""
+    com_dado = [s for s in surpresas if s.classificacao]
+    vezes = sum(s.classificacao == classe for s in com_dado)
+    total = len(com_dado)
+    periodo = f"últimos {total} meses" if total == len(surpresas) else f"{total} meses com dado"
+    resultado = classe if classe == "em linha" else f"{classe} do esperado"
+    return f"O IPCA veio {resultado} em {vezes} dos {periodo}."
+
+
+def escrever_resumo(surpresas: list[Surpresa]) -> str:
+    """Frase que substitui o gráfico para quem não vê a imagem."""
+    ultima = surpresas[-1]
+    manchete = escrever_manchete(ultima)
+    if ultima.classificacao is None:
+        return f"{manchete}."
+    return (
+        f"{manchete}: {formatos.porcentagem(ultima.realizado)} contra"
+        f" {formatos.porcentagem(ultima.esperado)}, surpresa de {formatos.pontos(ultima.surpresa)}"
+        f" {escrever_frequencia(surpresas)}"
+    )
+
+
+def main() -> None:
+    config, agora = carregar_config(), datetime.now(UTC)
+    with abrir_banco(RAIZ / config["banco"]["caminho"]) as conexao:
+        surpresas = calcular_surpresas(conexao, config, agora)
+        proximo = buscar_proximo_ipca(conexao, config, agora)
+    pagina = montar_pagina(surpresas, proximo, config, agora)
+
+    (PASTA_SITE / "fontes").mkdir(parents=True, exist_ok=True)
+    for fonte in grafico.FONTES:
+        shutil.copy(fonte, PASTA_SITE / "fontes")
+    (PASTA_SITE / "index.html").write_text(pagina, encoding="utf-8", newline="\n")
+
+    # O mês no nome evita que o programa de e-mail mostre uma imagem antiga guardada.
+    imagem = PASTA_SITE / f"surpresa-ipca-{surpresas[-1].mes_referencia:%Y-%m}.png"
+    tolerancia = config["surpresa"]["tolerancia_pp"]
+    imagem.write_bytes(grafico.gerar_png(surpresas, tolerancia, escrever_resumo(surpresas)))
+    email = montar_email(surpresas, proximo, config, url_imagem=imagem.as_uri())
+    PREVIA_DO_EMAIL.write_text(email, encoding="utf-8", newline="\n")
+
+    print(f"Página: {PASTA_SITE / 'index.html'}")
+    print(f"Prévia do e-mail: {PREVIA_DO_EMAIL}")
+
+
+if __name__ == "__main__":
+    main()

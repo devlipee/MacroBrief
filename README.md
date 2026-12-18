@@ -19,4 +19,10 @@ py -3.13 -m venv .venv
 .venv\Scripts\python -m pytest
 ```
 
+Para conferir se as APIs do Banco Central e do IBGE ainda respondem no formato esperado (usa a internet):
+
+```powershell
+.venv\Scripts\python -m pytest -m api
+```
+
 Conteúdo informativo; não é recomendação de investimento.

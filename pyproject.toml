@@ -25,6 +25,8 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["api: usa a internet para conferir as APIs reais"]
+addopts = "-m 'not api'"
 
 [tool.ruff]
 line-length = 100

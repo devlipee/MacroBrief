@@ -1,0 +1,33 @@
+-- Banco do MacroBrief (SQLite).
+-- Datas em texto ISO (AAAA-MM-DD); horários em UTC.
+-- O mês de referência é sempre o primeiro dia do mês.
+
+-- Séries do Banco Central (SGS): dólar, Selic e IPCA.
+CREATE TABLE IF NOT EXISTS observacoes (
+    serie           INTEGER NOT NULL,   -- código no SGS
+    data            TEXT    NOT NULL,
+    valor           REAL    NOT NULL,
+    primeira_coleta TEXT    NOT NULL,   -- quando o dado apareceu para o sistema
+    PRIMARY KEY (serie, data)
+) STRICT;
+
+-- Projeções do Focus para o IPCA mensal.
+CREATE TABLE IF NOT EXISTS expectativas_ipca (
+    mes_referencia  TEXT    NOT NULL,
+    data_pesquisa   TEXT    NOT NULL,
+    base_calculo    INTEGER NOT NULL CHECK (base_calculo IN (0, 1)),  -- 0 = 30 dias; 1 = 5 dias úteis
+    mediana         REAL    NOT NULL,
+    desvio_padrao   REAL    NOT NULL CHECK (desvio_padrao >= 0),
+    minimo          REAL    NOT NULL,
+    maximo          REAL    NOT NULL,
+    respondentes    INTEGER NOT NULL,
+    primeira_coleta TEXT    NOT NULL,
+    PRIMARY KEY (mes_referencia, base_calculo, data_pesquisa),
+    CHECK (mediana BETWEEN minimo AND maximo)
+) STRICT;
+
+-- Calendário do IBGE: quando o IPCA de cada mês é divulgado.
+CREATE TABLE IF NOT EXISTS divulgacoes_ipca (
+    mes_referencia  TEXT    NOT NULL PRIMARY KEY,
+    divulgado_em    TEXT    NOT NULL
+) STRICT;

@@ -1,0 +1,1 @@
+"""MacroBrief: boletim econômico automático."""

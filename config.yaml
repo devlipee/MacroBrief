@@ -1,0 +1,26 @@
+# Configuração do MacroBrief. Nunca coloque senhas ou chaves aqui.
+
+banco:
+  caminho: dados/macrobrief.db
+
+# Códigos das séries no SGS (Banco Central)
+series_sgs:
+  dolar: 1      # dólar comercial, venda, diário (R$)
+  selic: 432    # meta da Selic (% ao ano)
+  ipca: 433     # IPCA, variação mensal (%)
+
+focus:
+  base_calculo: 0   # 0 = respostas dos últimos 30 dias; 1 = últimos 5 dias úteis
+
+ibge:
+  produto_ipca: 9256   # código do IPCA no calendário de divulgações
+
+surpresa:
+  tolerancia_pp: 0.05   # até este valor, a surpresa é "em linha"
+  historico_meses: 24
+
+dolar:
+  media_movel_dias: 20
+  percentil_dias: 252
+  alerta_janela_dias: 60
+  alerta_desvios: 2

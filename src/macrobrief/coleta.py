@@ -90,13 +90,14 @@ def coletar_serie_sgs(serie: int, inicio: date, fim: date) -> list[Observacao]:
         ]
 
 
-def coletar_focus_ipca(mes_referencia: date, base_calculo: int) -> list[Expectativa]:
-    """Busca todas as pesquisas do Focus para o IPCA de um mês, da mais antiga à mais nova."""
+def coletar_focus_ipca(mes_referencia: date, base_calculo: int, desde: date) -> list[Expectativa]:
+    """Busca as pesquisas do Focus para o IPCA de um mês, da mais antiga à mais nova."""
     parametros = {
         "$filter": (
             "Indicador eq 'IPCA'"
             f" and DataReferencia eq '{mes_referencia:%m/%Y}'"
             f" and baseCalculo eq {base_calculo}"
+            f" and Data ge '{desde.isoformat()}'"
         ),
         "$orderby": "Data asc",
         "$format": "json",

@@ -98,7 +98,9 @@ def test_sgs_formato_inesperado_gera_erro(simular, linha):
 def test_focus_filtra_por_mes_e_base(simular):
     chamadas = simular(lambda _: {"value": [LINHA_FOCUS]})
 
-    assert coletar_focus_ipca(date(2026, 11, 1), base_calculo=0) == [
+    novembro = date(2026, 11, 1)
+
+    assert coletar_focus_ipca(novembro, base_calculo=0, desde=novembro) == [
         Expectativa(
             data_pesquisa=date(2026, 12, 10),
             mes_referencia=date(2026, 11, 1),
@@ -111,7 +113,8 @@ def test_focus_filtra_por_mes_e_base(simular):
         )
     ]
     assert chamadas[0]["$filter"] == (
-        "Indicador eq 'IPCA' and DataReferencia eq '11/2026' and baseCalculo eq 0"
+        "Indicador eq 'IPCA' and DataReferencia eq '11/2026'"
+        " and baseCalculo eq 0 and Data ge '2026-11-01'"
     )
 
 
@@ -120,7 +123,7 @@ def test_focus_sem_a_mediana_gera_erro(simular):
     simular(lambda _: {"value": [linha]})
 
     with pytest.raises(ErroDeFormato, match="Mediana"):
-        coletar_focus_ipca(date(2026, 11, 1), base_calculo=0)
+        coletar_focus_ipca(date(2026, 11, 1), base_calculo=0, desde=date(2026, 11, 1))
 
 
 def test_calendario_junta_as_paginas_em_ordem(simular):

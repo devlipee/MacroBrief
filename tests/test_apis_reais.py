@@ -22,10 +22,11 @@ def test_ipca_de_novembro_de_2026():
 
 
 def test_focus_de_novembro_de_2026():
-    pesquisas = coletar_focus_ipca(NOVEMBRO, CONFIG["focus"]["base_calculo"])
+    pesquisas = coletar_focus_ipca(NOVEMBRO, CONFIG["focus"]["base_calculo"], desde=NOVEMBRO)
     datas = [p.data_pesquisa for p in pesquisas]
 
     assert datas == sorted(set(datas))
+    assert datas[0] >= NOVEMBRO
     assert {p.base_calculo for p in pesquisas} == {0}
     assert {p.data_pesquisa: p.mediana for p in pesquisas}[date(2026, 12, 10)] == 0.36
 

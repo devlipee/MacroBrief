@@ -13,6 +13,14 @@ py -3.13 -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev]"
 ```
 
+## Atualizar os dados
+
+Busca o IPCA, o Focus e o calendário do IBGE e grava tudo em `dados/macrobrief.db`:
+
+```powershell
+.venv\Scripts\python -m macrobrief.atualizar
+```
+
 ## Rodar os testes
 
 ```powershell

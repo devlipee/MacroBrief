@@ -79,6 +79,28 @@ def test_repetir_a_pesquisa_nao_duplica(conexao):
     assert linha["primeira_coleta"] == "2026-12-17T10:00:00+00:00"
 
 
+def test_pesquisa_revisada_e_atualizada(conexao):
+    salvar_expectativas(conexao, [PESQUISA], DIA_1)
+    salvar_expectativas(conexao, [replace(PESQUISA, respondentes=140)], DIA_2)
+
+    [linha] = linhas(conexao, "expectativas_ipca")
+    assert linha["respondentes"] == 140
+
+
+def test_regravar_os_mesmos_dados_nao_altera_o_arquivo(tmp_path):
+    """A automação compara o arquivo para saber se há dado novo."""
+    caminho = tmp_path / "teste.db"
+
+    def gravar(agora):
+        with abrir_banco(caminho) as c:
+            salvar_observacoes(c, 433, [Observacao(NOVEMBRO, 0.36)], agora)
+            salvar_expectativas(c, [PESQUISA], agora)
+            salvar_divulgacoes(c, [Divulgacao(NOVEMBRO, DIA_1)])
+        return caminho.read_bytes()
+
+    assert gravar(DIA_1) == gravar(DIA_2)
+
+
 def test_dado_incoerente_cancela_a_gravacao_inteira(conexao):
     incoerente = replace(PESQUISA, data_pesquisa=date(2026, 12, 11), mediana=9.0)
 

@@ -1,4 +1,8 @@
-"""Gravação dos dados coletados no SQLite."""
+"""Gravação dos dados coletados no SQLite.
+
+Regravar um valor igual não altera o arquivo. A automação depende disso para só
+salvar o banco quando há dado novo.
+"""
 
 import sqlite3
 from collections.abc import Iterable, Iterator
@@ -36,6 +40,7 @@ def salvar_observacoes(
             INSERT INTO observacoes (serie, data, valor, primeira_coleta)
             VALUES (?, ?, ?, ?)
             ON CONFLICT (serie, data) DO UPDATE SET valor = excluded.valor
+            WHERE valor IS NOT excluded.valor
             """,
             [(serie, d.data.isoformat(), d.valor, _horario(agora)) for d in dados],
         )
@@ -59,6 +64,10 @@ def salvar_expectativas(
                 minimo = excluded.minimo,
                 maximo = excluded.maximo,
                 respondentes = excluded.respondentes
+            WHERE (mediana, desvio_padrao, minimo, maximo, respondentes) IS NOT (
+                excluded.mediana, excluded.desvio_padrao, excluded.minimo,
+                excluded.maximo, excluded.respondentes
+            )
             """,
             [
                 (
@@ -85,6 +94,7 @@ def salvar_divulgacoes(conexao: sqlite3.Connection, dados: Iterable[Divulgacao])
             INSERT INTO divulgacoes_ipca (mes_referencia, divulgado_em)
             VALUES (?, ?)
             ON CONFLICT (mes_referencia) DO UPDATE SET divulgado_em = excluded.divulgado_em
+            WHERE divulgado_em IS NOT excluded.divulgado_em
             """,
             [(d.mes_referencia.isoformat(), _horario(d.divulgado_em)) for d in dados],
         )

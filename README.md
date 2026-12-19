@@ -63,11 +63,32 @@ No GitHub, a chave fica em **Settings → Secrets and variables → Actions**, c
 
 ## Gerar a página
 
-Cria a página em `site/index.html` e uma prévia do e-mail em `dados/previa_email.html`. Os dois podem ser abertos direto no navegador:
+Cria a página em `site/index.html` e as prévias dos e-mails em `dados/previa_email.html` (completo) e `dados/previa_email_curto.html`. Todos podem ser abertos direto no navegador:
 
 ```powershell
 .venv\Scripts\python -m macrobrief.boletim
 ```
+
+## Enviar por e-mail (opcional)
+
+O envio usa o [Brevo](https://www.brevo.com) e roda no GitHub Actions, depois que a página é publicada:
+
+| E-mail | Quando sai |
+|---|---|
+| Completo, com a surpresa e o gráfico | No dia do IPCA, depois que o número é publicado |
+| Curto, com o resumo, o dólar e a Selic | Nos outros dias úteis, se houve cotação no dia útil anterior |
+
+Cadastre estes nomes em **Settings → Secrets and variables → Actions**:
+
+| Nome | Valor |
+|---|---|
+| `BREVO_API_KEY` | Chave de API do Brevo, com acesso só a e-mails transacionais |
+| `EMAIL_REMETENTE` | Endereço verificado no Brevo |
+| `EMAIL_DESTINATARIO` | Quem recebe o boletim |
+
+Para testar, use **Actions → Boletim → Run workflow** e escolha o tipo em "E-mail de teste". Sem os três nomes, o boletim funciona normalmente, só não envia e-mail.
+
+A chave do Brevo tem data de vencimento e também expira após 90 dias sem uso. Se os e-mails pararem, confira isso primeiro.
 
 ## Rodar os testes
 

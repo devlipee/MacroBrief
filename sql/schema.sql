@@ -41,3 +41,11 @@ CREATE TABLE IF NOT EXISTS resumos (
     motivo          TEXT,                           -- por que o texto da IA não foi usado
     criado_em       TEXT    NOT NULL
 ) STRICT;
+
+-- E-mails enviados. O endereço do destinatário não é guardado, porque o banco é público.
+CREATE TABLE IF NOT EXISTS envios (
+    chave           TEXT    NOT NULL PRIMARY KEY,   -- ipca:AAAA-MM ou diario:AAAA-MM-DD
+    tipo            TEXT    NOT NULL CHECK (tipo IN ('completo', 'curto')),
+    data            TEXT    NOT NULL,               -- dia do envio, em Brasília
+    enviado_em      TEXT    NOT NULL
+) STRICT;

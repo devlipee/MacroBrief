@@ -78,8 +78,6 @@ def test_movimento_incomum_so_vira_fato_quando_acontece():
     "falta",
     [
         {"surpresas": [replace(MARCO, classificacao=None)]},
-        {"proximo": None},
-        {"proximo": replace(DADOS.proximo, esperado=None)},
         {"dolar": None},
         {"dolar": replace(DADOS.dolar, variacao_mes=None)},
         {"selic": None},
@@ -90,6 +88,24 @@ def test_com_dado_faltando_nao_chama_a_ia_e_o_padrao_funciona(falta):
 
     assert montar_fatos(dados, CONFIG) is None
     assert "None" not in escrever_padrao(dados)
+
+
+def test_resumo_da_ia_funciona_sem_a_data_do_proximo_ipca():
+    fatos = montar_fatos(replace(DADOS, proximo=None), CONFIG)
+    frases = BOAS | {"juros": "Nos juros, a {selic} segue em vigor."}
+
+    assert "{proximo" not in escrever_instrucoes(fatos)
+    assert conferir(frases, fatos).endswith("a Selic em 13,75% ao ano segue em vigor.")
+    with pytest.raises(TextoRecusado, match="não permitido: proximo_ipca"):
+        conferir(BOAS, fatos)
+
+
+def test_proximo_ipca_sem_projecao_ainda_entra_no_resumo():
+    sem_projecao = replace(DADOS, proximo=replace(DADOS.proximo, esperado=None))
+    fatos = montar_fatos(sem_projecao, CONFIG)
+
+    assert "proximo_ipca" in fatos
+    assert "proximo_esperado" not in fatos
 
 
 def test_texto_aprovado_recebe_os_valores():

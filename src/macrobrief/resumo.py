@@ -73,18 +73,19 @@ class Resumo:
 def montar_fatos(indicadores: Indicadores, config: dict[str, Any]) -> dict[str, str] | None:
     """Trechos que podem entrar no texto, por marcador. None se faltar algum dado.
 
+    Só o próximo IPCA pode faltar: o IBGE leva um tempo para publicar as datas do ano.
+
     Cada trecho diz o que o número é. Assim, trocar a ordem dos marcadores não
     transforma a projeção em resultado, por exemplo.
     """
     s, proximo = indicadores.surpresas[-1], indicadores.proximo
     dolar, selic = indicadores.dolar, indicadores.selic
-    if s.classificacao is None or proximo is None or proximo.esperado is None or selic is None:
+    if s.classificacao is None or selic is None:
         return None
     if dolar is None or None in (dolar.variacao_dia, dolar.variacao_semana, dolar.variacao_mes):
         return None
 
     mes = formatos.MESES[s.mes_referencia.month - 1]
-    mes_seguinte = formatos.MESES[proximo.mes_referencia.month - 1]
     semana, mes_util = config["dolar"]["semana_dias"], config["dolar"]["mes_dias"]
     fatos = {
         "ipca": f"IPCA de {formatos.porcentagem(s.realizado)} em {mes}",
@@ -95,14 +96,14 @@ def montar_fatos(indicadores: Indicadores, config: dict[str, Any]) -> dict[str, 
         "dolar_semana": f"{descrever_movimento(dolar.variacao_semana)} em {semana} dias úteis",
         "dolar_mes": f"{descrever_movimento(dolar.variacao_mes)} em {mes_util} dias úteis",
         "selic": f"Selic em {formatos.porcentagem(selic.meta)} ao ano",
-        "proximo_ipca": (
-            f"IPCA de {mes_seguinte}, com divulgação em"
-            f" {formatos.dia_em_brasilia(proximo.divulgado_em)}"
-        ),
-        "proximo_esperado": (
-            f"projeção de {formatos.porcentagem(proximo.esperado)} para {mes_seguinte}"
-        ),
     }
+    if proximo:
+        seguinte = formatos.MESES[proximo.mes_referencia.month - 1]
+        sai_em = formatos.dia_em_brasilia(proximo.divulgado_em)
+        fatos["proximo_ipca"] = f"IPCA de {seguinte}, com divulgação em {sai_em}"
+        if proximo.esperado is not None:
+            esperado = formatos.porcentagem(proximo.esperado)
+            fatos["proximo_esperado"] = f"projeção de {esperado} para {seguinte}"
     if dolar.incomum:
         fatos["dolar_incomum"] = "variação fora do comum para um dia"
     return fatos

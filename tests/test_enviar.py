@@ -124,10 +124,10 @@ def principal(tmp_path, monkeypatch):
     for nome, valor in zip(enviar.VARIAVEIS, ("chave", "de@x.com", "para@x.com"), strict=True):
         monkeypatch.setenv(nome, valor)
 
-    def rodar(*argumentos, status=201, decisao=None):
+    def rodar(*argumentos, status=201, decisao=None, corpo="unauthorized"):
         def post(url, json, headers, timeout):
             pedidos.append((url, json, headers))
-            return resposta(status, '{"code":"unauthorized"}')
+            return resposta(status, corpo)
 
         monkeypatch.setattr(enviar.requests, "post", post)
         if decisao:
@@ -148,7 +148,9 @@ def test_teste_completo_envia_com_a_imagem_publicada_e_nao_registra(principal):
     assert url == "https://api.brevo.com/v3/smtp/email"
     assert cabecalhos == {"api-key": "chave"}
     assert mensagem["sender"] == {"name": "MacroBrief", "email": "de@x.com"}
-    assert mensagem["to"] == [{"email": "para@x.com"}]
+    assert mensagem["replyTo"] == {"email": "de@x.com"}
+    assert mensagem["messageVersions"] == [{"to": [{"email": "para@x.com"}]}]
+    assert "to" not in mensagem
     assert mensagem["subject"] == (
         "[Teste] O IPCA de novembro veio em linha com o que o mercado esperava"
     )
@@ -209,3 +211,54 @@ def test_espera_a_imagem_aparecer(monkeypatch):
 
     respostas = [resposta(404)] * 2
     assert enviar.esperar_imagem("https://x", tentativas=2, dormir=lambda s: None) is False
+
+
+DUAS_PESSOAS = " para@x.com, Outra@y.com.br,\npara@X.com "
+
+
+def test_cada_pessoa_recebe_uma_mensagem_separada(principal, monkeypatch, capsys):
+    monkeypatch.setenv("EMAIL_DESTINATARIO", DUAS_PESSOAS)
+
+    [(_, mensagem, _)], _ = principal(decisao=Envio("curto", "diario:2026-12-21"))
+
+    assert mensagem["messageVersions"] == [
+        {"to": [{"email": "para@x.com"}]},
+        {"to": [{"email": "Outra@y.com.br"}]},
+    ]
+    assert "responda a este e-mail" in mensagem["htmlContent"]
+    saida = capsys.readouterr().out
+    assert "Destinatários: 2." in saida
+    assert "@" not in saida
+
+
+def test_o_teste_vai_so_para_o_primeiro_endereco(principal, monkeypatch):
+    monkeypatch.setenv("EMAIL_DESTINATARIO", DUAS_PESSOAS)
+
+    [(_, mensagem, _)], _ = principal("--teste", "curto")
+
+    assert mensagem["messageVersions"] == [{"to": [{"email": "para@x.com"}]}]
+
+
+def test_endereco_invalido_e_ignorado_sem_aparecer_no_registro(capsys):
+    assert enviar.separar_enderecos("a@x.com, errado.com, b@y, c@z.com;") == ["a@x.com", "c@z.com"]
+
+    saida = capsys.readouterr().out
+    assert "número 2" in saida and "número 3" in saida
+    assert "errado" not in saida
+
+
+def test_so_enderecos_invalidos_nao_envia(principal, monkeypatch):
+    monkeypatch.setenv("EMAIL_DESTINATARIO", "errado.com")
+
+    with pytest.raises(SystemExit, match="nenhum endereço válido"):
+        principal("--teste", "curto")
+
+
+def test_erro_do_brevo_nao_mostra_enderecos_nem_a_chave(principal, monkeypatch):
+    monkeypatch.setenv("EMAIL_DESTINATARIO", DUAS_PESSOAS)
+    corpo = "chave DE@x.com para@x.com outra@Y.com.br invalid"
+
+    with pytest.raises(ErroDeEnvio) as erro:
+        principal(decisao=Envio("curto", "diario:2026-12-21"), status=400, corpo=corpo)
+
+    assert str(erro.value).endswith("(HTTP 400): *** *** *** *** invalid")

@@ -1,13 +1,16 @@
 """Envia o boletim por e-mail, pelo Brevo: python -m macrobrief.enviar
 
 Usa as variáveis de ambiente BREVO_API_KEY, EMAIL_REMETENTE e EMAIL_DESTINATARIO.
-Pode rodar várias vezes por dia: o banco registra o que já foi enviado.
+EMAIL_DESTINATARIO aceita vários endereços, separados por vírgula. Pode rodar várias
+vezes por dia: o banco registra o que já foi enviado.
 
 Para testar sem esperar o dia certo: python -m macrobrief.enviar --teste completo
+O teste vai só para o primeiro endereço.
 """
 
 import argparse
 import os
+import re
 import sqlite3
 import time
 from collections.abc import Callable
@@ -106,11 +109,32 @@ def registrar_envio(conexao: sqlite3.Connection, envio: Envio, agora: datetime) 
         )
 
 
-def enviar(chave_api: str, remetente: str, destinatario: str, assunto: str, html: str) -> None:
-    """Faz uma única tentativa: repetir depois de uma falha de rede poderia duplicar o e-mail."""
+def separar_enderecos(texto: str) -> list[str]:
+    """Lê os endereços separados por vírgula, ponto e vírgula ou linha, sem repetir.
+
+    Um endereço malformado é ignorado, para um erro de digitação não impedir o envio
+    aos outros. O aviso não mostra o endereço, porque o registro do GitHub é público.
+    """
+    enderecos: list[str] = []
+    for posicao, endereco in enumerate(re.split(r"[,;\s]+", texto.strip(" ,;\r\n\t")), start=1):
+        if not re.fullmatch(r"[^@<>\"']+@[^@<>\"']+\.[^@<>\"'.]+", endereco):
+            print(f"::warning::O endereço número {posicao} de EMAIL_DESTINATARIO é inválido.")
+        elif endereco.lower() not in (e.lower() for e in enderecos):
+            enderecos.append(endereco)
+    return enderecos
+
+
+def enviar(
+    chave_api: str, remetente: str, destinatarios: list[str], assunto: str, html: str
+) -> None:
+    """Envia uma mensagem separada por pessoa, para ninguém ver o endereço dos outros.
+
+    Faz uma única tentativa: repetir depois de uma falha de rede poderia duplicar o e-mail.
+    """
     mensagem = {
         "sender": {"name": "MacroBrief", "email": remetente},
-        "to": [{"email": destinatario}],
+        "replyTo": {"email": remetente},
+        "messageVersions": [{"to": [{"email": endereco}]} for endereco in destinatarios],
         "subject": assunto,
         "htmlContent": html,
     }
@@ -121,9 +145,10 @@ def enviar(chave_api: str, remetente: str, destinatario: str, assunto: str, html
     except requests.RequestException as erro:
         raise ErroDeEnvio(f"Sem resposta do Brevo: {type(erro).__name__}") from erro
     if not resposta.ok:
-        raise ErroDeEnvio(
-            f"O Brevo recusou o e-mail (HTTP {resposta.status_code}): {resposta.text}"
-        )
+        detalhe = resposta.text
+        for privado in (chave_api, remetente, *destinatarios):
+            detalhe = re.sub(re.escape(privado), "***", detalhe, flags=re.IGNORECASE)
+        raise ErroDeEnvio(f"O Brevo recusou o e-mail (HTTP {resposta.status_code}): {detalhe}")
 
 
 def esperar_imagem(
@@ -154,6 +179,13 @@ def main(argumentos: list[str] | None = None) -> None:
         print(aviso)
         return
 
+    chave_api, remetente, lista = valores
+    destinatarios = separar_enderecos(lista)
+    if not destinatarios:
+        raise SystemExit("EMAIL_DESTINATARIO não tem nenhum endereço válido.")
+    if teste:
+        destinatarios = destinatarios[:1]
+
     config, agora = carregar_config(), datetime.now(UTC)
     with abrir_banco(RAIZ / config["banco"]["caminho"]) as conexao:
         indicadores = calcular_indicadores(conexao, config, agora)
@@ -178,10 +210,12 @@ def main(argumentos: list[str] | None = None) -> None:
         texto = buscar_resumo(conexao, indicadores, config)
         html = montar_email(indicadores, texto, config, url_imagem=imagem)
 
-        enviar(*valores, assunto=f"[Teste] {assunto}" if teste else assunto, html=html)
+        if teste:
+            assunto = f"[Teste] {assunto}"
+        enviar(chave_api, remetente, destinatarios, assunto, html)
         if not teste:
             registrar_envio(conexao, envio, agora)
-        print(f"E-mail {envio.tipo} enviado.")
+        print(f"E-mail {envio.tipo} enviado. Destinatários: {len(destinatarios)}.")
 
 
 if __name__ == "__main__":

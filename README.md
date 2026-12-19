@@ -84,9 +84,11 @@ Cadastre estes nomes em **Settings → Secrets and variables → Actions**:
 |---|---|
 | `BREVO_API_KEY` | Chave de API do Brevo, com acesso só a e-mails transacionais |
 | `EMAIL_REMETENTE` | Endereço verificado no Brevo |
-| `EMAIL_DESTINATARIO` | Quem recebe o boletim |
+| `EMAIL_DESTINATARIO` | Quem recebe o boletim. Para mais de uma pessoa, separe por vírgula |
 
-Para testar, use **Actions → Boletim → Run workflow** e escolha o tipo em "E-mail de teste". Sem os três nomes, o boletim funciona normalmente, só não envia e-mail.
+Para testar, use **Actions → Boletim → Run workflow** e escolha o tipo em "E-mail de teste". O teste vai só para o primeiro endereço. Sem os três nomes, o boletim funciona normalmente, só não envia e-mail.
+
+Cada pessoa recebe uma mensagem separada, sem ver os outros endereços. Inclua só quem pediu para receber.
 
 A chave do Brevo tem data de vencimento e também expira após 90 dias sem uso. Se os e-mails pararem, confira isso primeiro.
 

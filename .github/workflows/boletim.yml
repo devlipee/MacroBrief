@@ -43,6 +43,8 @@ jobs:
       # Só este passo recebe a chave. Se o Gemini falhar, entra o texto padrão.
       - name: Escrever o resumo
         run: python -m macrobrief.ia
+        timeout-minutes: 5
+        continue-on-error: true
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       - name: Gerar a página

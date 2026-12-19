@@ -235,22 +235,25 @@ def test_sem_chave_nao_chama_a_ia(principal, monkeypatch):
     assert principal(lambda *_: pytest.fail("não devia chamar")) == []
 
 
-def test_biblioteca_do_gemini_envia_o_pedido_e_le_a_resposta(monkeypatch):
-    """Usa a biblioteca de verdade contra um servidor local que imita a API."""
-    recebido = {}
+@pytest.fixture
+def api_falsa(monkeypatch):
+    """Servidor local que imita a API, para usar a biblioteca do Gemini de verdade."""
+    pedidos = []
 
     class Servidor(BaseHTTPRequestHandler):
+        status = 200
+
         def do_POST(self):
             corpo = self.rfile.read(int(self.headers["Content-Length"]))
-            recebido.update(json.loads(corpo), url=self.path)
-            recebido["chave"] = self.headers["x-goog-api-key"]
+            chave = self.headers["x-goog-api-key"]
+            pedidos.append(json.loads(corpo) | {"url": self.path, "chave": chave})
             conteudo = [{"type": "text", "text": json.dumps(BOAS)}]
             resposta = {
                 "id": "1",
                 "status": "completed",
                 "steps": [{"type": "model_output", "content": conteudo}],
             }
-            self.send_response(200)
+            self.send_response(self.status)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
             self.wfile.write(json.dumps(resposta).encode())
@@ -260,16 +263,29 @@ def test_biblioteca_do_gemini_envia_o_pedido_e_le_a_resposta(monkeypatch):
 
     servidor = HTTPServer(("127.0.0.1", 0), Servidor)
     threading.Thread(target=servidor.serve_forever, daemon=True).start()
-    endereco = f"http://127.0.0.1:{servidor.server_port}"
-    monkeypatch.setenv("GOOGLE_GEMINI_BASE_URL", endereco)
-    try:
-        frases = ia.pedir_ao_gemini("instruções", "modelo-x", "chave-secreta")
-    finally:
-        servidor.shutdown()
-        servidor.server_close()
+    monkeypatch.setenv("GOOGLE_GEMINI_BASE_URL", f"http://127.0.0.1:{servidor.server_port}")
+    yield Servidor, pedidos
+    servidor.shutdown()
+    servidor.server_close()
 
+
+def test_biblioteca_do_gemini_envia_o_pedido_e_le_a_resposta(api_falsa):
+    frases = ia.pedir_ao_gemini("instruções", "modelo-x", "chave-secreta")
+
+    [recebido] = api_falsa[1]
     assert frases == Frases(**BOAS)
     assert recebido["url"].split("?")[0].endswith("/interactions")
     assert (recebido["model"], recebido["input"]) == ("modelo-x", "instruções")
     assert (recebido["store"], recebido["chave"]) == (False, "chave-secreta")
     assert set(recebido["response_format"]["schema"]["properties"]) == set(OBRIGATORIOS)
+
+
+def test_biblioteca_nao_repete_a_chamada_por_conta_propria(api_falsa):
+    """Repetir em dois lugares multiplicaria a espera e poderia estourar o tempo do robô."""
+    servidor, pedidos = api_falsa
+    servidor.status = 503
+
+    with pytest.raises(Exception, match="503"):
+        ia.pedir_ao_gemini("instruções", "modelo-x", "chave-secreta")
+
+    assert len(pedidos) == 1

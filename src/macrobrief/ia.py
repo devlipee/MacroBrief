@@ -75,7 +75,12 @@ def escrever_instrucoes(fatos: dict[str, str]) -> str:
 
 
 def pedir_ao_gemini(instrucoes: str, modelo: str, chave: str) -> Frases:
-    cliente = genai.Client(api_key=chave, http_options=types.HttpOptions(timeout=TEMPO_LIMITE_MS))
+    opcoes = types.HttpOptions(
+        timeout=TEMPO_LIMITE_MS,
+        # A biblioteca repetiria cada chamada 5 vezes; quem repete é gerar_texto.
+        retry_options=types.HttpRetryOptions(attempts=1),
+    )
+    cliente = genai.Client(api_key=chave, http_options=opcoes)
     resposta = cliente.interactions.create(
         model=modelo,
         input=instrucoes,
@@ -102,9 +107,12 @@ def gerar_texto(
             return conferir(pedir(pedido).model_dump(), fatos), None
         except TextoRecusado as erro:
             motivo = f"Texto recusado: {erro}"
+            print(f"Tentativa {tentativa + 1}: {motivo}")
             pedido = f"{instrucoes}\nA resposta anterior foi recusada. Motivo: {erro}. Corrija."
         except Exception as erro:  # a IA é opcional: nenhuma falha dela pode parar o boletim
             motivo = f"{type(erro).__name__}: {erro}"
+            # Só o tipo: a mensagem completa ainda não passou pelo filtro da chave.
+            print(f"Tentativa {tentativa + 1}: {type(erro).__name__}")
             if tentativa < TENTATIVAS - 1:
                 dormir(ESPERA_S * 2**tentativa)
     return None, motivo

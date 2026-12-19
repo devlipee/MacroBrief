@@ -28,6 +28,9 @@ dolar:
   alerta_janela_dias: 60
   alerta_desvios: 2
 
+ia:
+  modelo: gemini-3.8-flash   # trocar aqui se o Google aposentar o modelo
+
 site:
   endereco: https://devlipee.github.io/MacroBrief/
   repositorio: https://github.com/devlipee/MacroBrief

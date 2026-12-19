@@ -72,3 +72,23 @@ A consulta está em [`sql/selic.sql`](../sql/selic.sql).
 | Meta anterior | Valor antes da última mudança | Calculado |
 
 A data é a de início da vigência, que vem depois da reunião do Copom. O Banco Central também publica a meta para datas futuras, e o boletim as ignora. Se não houver mudança nos últimos dois anos, aparece só a meta.
+
+## Resumo escrito por IA
+
+Três frases escritas pelo Gemini a partir dos indicadores já calculados. O modelo fica em `config.yaml`.
+
+| Etapa | O que acontece |
+|---|---|
+| Entrada | A IA recebe só marcadores e o trecho que cada um representa, como `{dolar_dia}` = "queda de 0,78% no dia" |
+| Conferência | O texto é recusado se faltar um marcador obrigatório ou se houver, fora dos marcadores, números, palavras de direção ("subiu", "acima"), negação, causa, previsão ou recomendação |
+| Valores | O programa troca os marcadores pelos trechos calculados |
+| Nova tentativa | Até 3 tentativas. Depois de uma recusa, a IA recebe o motivo |
+| Texto padrão | Se nada passar, entra um texto montado sem IA, identificado na página e no e-mail |
+
+Cada conjunto de dados gera um só texto. A tabela `resumos` guarda quem escreveu (`gemini` ou `padrao`) e, em caso de falha, o motivo.
+
+### Limites
+
+- A IA não calcula, não busca dados e não escolhe os números.
+- A conferência usa uma lista de palavras. Ela reduz o risco de uma afirmação errada, mas não cobre todas as formas de dizer algo.
+- No plano gratuito do Gemini, o Google pode usar o conteúdo enviado para melhorar seus produtos. Só são enviados dados públicos.

@@ -31,3 +31,13 @@ CREATE TABLE IF NOT EXISTS divulgacoes_ipca (
     mes_referencia  TEXT    NOT NULL PRIMARY KEY,
     divulgado_em    TEXT    NOT NULL
 ) STRICT;
+
+-- Resumos do boletim: um por conjunto de dados, com a origem do texto.
+CREATE TABLE IF NOT EXISTS resumos (
+    fatos           TEXT    NOT NULL PRIMARY KEY,   -- código dos dados usados no texto
+    origem          TEXT    NOT NULL CHECK (origem IN ('gemini', 'padrao')),
+    texto           TEXT    NOT NULL,
+    modelo          TEXT    NOT NULL,
+    motivo          TEXT,                           -- por que o texto da IA não foi usado
+    criado_em       TEXT    NOT NULL
+) STRICT;

@@ -38,3 +38,37 @@ Comparação com a pesquisa da véspera, de dezembro de 2024 a novembro de 2026:
 
 - A surpresa mostra quanto o resultado fugiu do esperado, não o motivo.
 - A tolerância de 0,05 p.p. é uma escolha do projeto, não um padrão oficial.
+
+## Dólar
+
+Mostra o movimento recente da cotação e se ela está alta ou baixa para o período. Os prazos são contados em dias com cotação, ou seja, dias úteis.
+
+| Indicador | Cálculo | Fonte |
+|---|---|---|
+| Cotação | Última taxa PTAX de venda, em R$ | Banco Central, SGS, série 1 |
+| Variação no dia | Contra a cotação anterior, em % | Calculado |
+| Variação em 5 e em 21 dias úteis | Contra a cotação de 5 e de 21 dias úteis antes, em % | Calculado |
+| Média móvel | Média simples das últimas 20 cotações | Calculado |
+| Posição em 12 meses | Quantos % das outras cotações, entre as últimas 252, são menores que a atual | Calculado |
+| Alerta de movimento incomum | Variação do dia maior que 2 desvios-padrão, para cima ou para baixo | Calculado |
+
+O desvio-padrão do alerta usa as variações dos 60 dias úteis **anteriores**. O próprio dia fica de fora: um salto grande aumentaria o limite e poderia esconder a si mesmo.
+
+Sem histórico suficiente para um indicador, ele fica indisponível.
+
+### Limites
+
+- O alerta descreve um movimento fora do comum. Não explica o motivo nem prevê o que vem depois.
+- A PTAX é uma média do dia calculada pelo Banco Central. Ela difere do dólar de casas de câmbio e do dólar negociado a cada instante.
+
+## Selic
+
+A consulta está em [`sql/selic.sql`](../sql/selic.sql).
+
+| Indicador | Cálculo | Fonte |
+|---|---|---|
+| Meta em vigor | Meta válida hoje, em % ao ano | Banco Central, SGS, série 432 |
+| Em vigor desde | Primeiro dia com a meta atual | Calculado |
+| Meta anterior | Valor antes da última mudança | Calculado |
+
+A data é a de início da vigência, que vem depois da reunião do Copom. O Banco Central também publica a meta para datas futuras, e o boletim as ignora. Se não houver mudança nos últimos dois anos, aparece só a meta.

@@ -5,7 +5,7 @@ banco:
 
 # Códigos das séries no SGS (Banco Central)
 series_sgs:
-  dolar: 1      # dólar comercial, venda, diário (R$)
+  dolar: 1      # dólar PTAX, venda, diário (R$)
   selic: 432    # meta da Selic (% ao ano)
   ipca: 433     # IPCA, variação mensal (%)
 
@@ -19,9 +19,12 @@ surpresa:
   tolerancia_pp: 0.05   # até este valor, a surpresa é "em linha"
   historico_meses: 24
 
+# Todos os prazos do dólar são em dias úteis
 dolar:
+  semana_dias: 5
+  mes_dias: 21
   media_movel_dias: 20
-  percentil_dias: 252
+  percentil_dias: 252       # cerca de 12 meses
   alerta_janela_dias: 60
   alerta_desvios: 2
 

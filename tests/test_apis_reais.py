@@ -21,6 +21,16 @@ def test_ipca_de_novembro_de_2026():
     assert [(d.data, d.valor) for d in dados] == [(NOVEMBRO, 0.36)]
 
 
+def test_dolar_e_selic_de_17_de_dezembro_de_2026():
+    dia = date(2026, 12, 17)
+    valores = {
+        nome: [d.valor for d in coletar_serie_sgs(CONFIG["series_sgs"][nome], dia, dia)]
+        for nome in ("dolar", "selic")
+    }
+
+    assert valores == {"dolar": [5.7256], "selic": [13.75]}
+
+
 def test_focus_de_novembro_de_2026():
     pesquisas = coletar_focus_ipca(NOVEMBRO, CONFIG["focus"]["base_calculo"], desde=NOVEMBRO)
     datas = [p.data_pesquisa for p in pesquisas]

@@ -13,9 +13,12 @@ from macrobrief.banco import (
 )
 from macrobrief.coleta import Divulgacao, ErroDeColeta
 from macrobrief.config import RAIZ, carregar_config
+from macrobrief.formatos import BRASILIA
 
 # O Focus chega com alguns dias de atraso, então os meses recentes são buscados de novo.
 DIAS_PARA_REVER_FOCUS = 30
+# A meta da Selic pode ficar mais de um ano parada; dois anos alcançam a última mudança.
+DIAS_DE_SELIC = 730
 
 
 def atualizar_ipca(conexao: sqlite3.Connection, config: dict[str, Any], agora: datetime) -> None:
@@ -41,6 +44,19 @@ def atualizar_ipca(conexao: sqlite3.Connection, config: dict[str, Any], agora: d
             salvar_expectativas(conexao, pesquisas, agora)
 
 
+def atualizar_dolar_e_selic(
+    conexao: sqlite3.Connection, config: dict[str, Any], agora: datetime
+) -> None:
+    """Busca as cotações e a meta da Selic até hoje, no horário de Brasília."""
+    hoje = agora.astimezone(BRASILIA).date()
+    # 252 dias úteis ocupam cerca de 365 dias corridos; a folga cobre os feriados.
+    dias_de_dolar = int(config["dolar"]["percentil_dias"] * 1.6)
+    for nome, dias in (("dolar", dias_de_dolar), ("selic", DIAS_DE_SELIC)):
+        serie = config["series_sgs"][nome]
+        dados = coleta.coletar_serie_sgs(serie, hoje - timedelta(days=dias), hoje)
+        salvar_observacoes(conexao, serie, dados, agora)
+
+
 def _precisa_do_focus(
     conexao: sqlite3.Connection, divulgacao: Divulgacao, base: int, agora: datetime
 ) -> bool:
@@ -55,9 +71,10 @@ def _tem_expectativa(conexao: sqlite3.Connection, mes: date, base: int) -> bool:
 
 
 def main() -> None:
-    config = carregar_config()
+    config, agora = carregar_config(), datetime.now(UTC)
     with abrir_banco(RAIZ / config["banco"]["caminho"]) as conexao:
-        atualizar_ipca(conexao, config, datetime.now(UTC))
+        atualizar_ipca(conexao, config, agora)
+        atualizar_dolar_e_selic(conexao, config, agora)
         for tabela in ("observacoes", "expectativas_ipca", "divulgacoes_ipca"):
             total = conexao.execute(f"SELECT COUNT(*) FROM {tabela}").fetchone()[0]
             print(f"{tabela}: {total} linhas")

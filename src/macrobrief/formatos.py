@@ -24,6 +24,15 @@ def porcentagem(valor: float | None) -> str:
     return INDISPONIVEL if valor is None else f"{numero(valor)}%"
 
 
+def variacao(valor: float | None) -> str:
+    """Porcentagem com sinal: +1,20% ou −0,30%."""
+    return INDISPONIVEL if valor is None else f"{numero(valor, sinal=True)}%"
+
+
+def reais(valor: float | None) -> str:
+    return INDISPONIVEL if valor is None else f"R$ {numero(valor)}"
+
+
 def pontos(valor: float | None) -> str:
     """Diferença em pontos percentuais."""
     return INDISPONIVEL if valor is None else f"{numero(valor, sinal=True)} p.p."

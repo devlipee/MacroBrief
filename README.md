@@ -2,16 +2,46 @@
 
 [![Testes](https://github.com/devlipee/MacroBrief/actions/workflows/testes.yml/badge.svg)](https://github.com/devlipee/MacroBrief/actions/workflows/testes.yml)
 [![Boletim](https://github.com/devlipee/MacroBrief/actions/workflows/boletim.yml/badge.svg)](https://github.com/devlipee/MacroBrief/actions/workflows/boletim.yml)
+[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-1f6fb2)](LICENSE)
 
-Boletim econômico automático que compara o IPCA com o que o mercado esperava (Boletim Focus) e acompanha o dólar e a Selic, usando dados públicos do Banco Central e do IBGE.
+Boletim econômico automático que responde a uma pergunta: **a inflação veio acima, abaixo ou em linha com o que o mercado esperava?**
 
-**Veja o boletim: <https://devlipee.github.io/MacroBrief/>**
+Ele compara o IPCA com as projeções do Boletim Focus, acompanha o dólar e a Selic, publica uma página e envia um e-mail nos dias úteis. Tudo com dados públicos e sem passos manuais.
 
-> Em construção.
+### [Ver o boletim no ar →](https://devlipee.github.io/MacroBrief/)
 
-## Como roda sozinho
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/imagens/boletim-escuro.png">
+  <img src="docs/imagens/boletim-claro.png" alt="Página do boletim: o IPCA de novembro de 2026 foi de 0,36%, em linha com o esperado, seguido do resumo e do gráfico com as surpresas dos últimos 24 meses">
+</picture>
 
-O GitHub Actions atualiza os dados e publica a página nos dias úteis, sem passos manuais:
+*Captura de 19/12/2026.*
+
+## O que o boletim mostra
+
+- **Surpresa do IPCA:** diferença entre o resultado e a projeção do mercado, com o histórico de 24 meses.
+- **Próximo IPCA:** data da divulgação e projeção atual.
+- **Dólar:** variação em 1, 5 e 21 dias úteis, posição em 12 meses e aviso de movimento incomum.
+- **Selic:** meta em vigor e data da última mudança.
+- **Resumo:** três frases escritas por IA e conferidas por código.
+
+As fórmulas, as fontes e os limites de cada indicador estão no [dicionário de indicadores](docs/indicadores.md).
+
+## Como funciona
+
+```mermaid
+flowchart LR
+    A[Banco Central<br>e IBGE] --> B[Coleta<br>com validação]
+    B --> C[(SQLite)]
+    C --> D[Indicadores<br>SQL e pandas]
+    D --> E[Resumo com IA<br>e conferência]
+    E --> F[Página]
+    E --> G[E-mail]
+    F --> H[Monitor<br>de falhas]
+    G --> H
+```
+
+O GitHub Actions executa esse caminho de segunda a sexta:
 
 | Horário de Brasília | Para quê |
 |---|---|
@@ -19,99 +49,88 @@ O GitHub Actions atualiza os dados e publica a página nos dias úteis, sem pass
 | 9h23, 10h23 e 11h23 | Pegar o IPCA, que o IBGE divulga às 9h |
 | 15h43 | Checagem da tarde |
 
-Todas as execuções fazem o mesmo trabalho, então uma corrige a falha da outra. O GitHub pode atrasar ou descartar execuções agendadas quando há muita fila. Se uma fonte sair do ar, a página continua com os últimos dados e a data da última atualização. Se for só o calendário do IBGE, o boletim segue com o calendário já guardado.
+Todas as execuções fazem o mesmo trabalho, então uma corrige a falha da outra. Repetir não duplica dados nem e-mails.
 
-O banco fica na branch [`dados`](https://github.com/devlipee/MacroBrief/tree/dados), mantida pelo robô do GitHub.
+## Decisões do projeto
 
-## Preparar o ambiente (Windows)
+| Problema | Solução |
+|---|---|
+| Comparar o IPCA com uma projeção feita depois do resultado distorceria a análise | Usa a última pesquisa do Focus que já era pública no dia da divulgação |
+| Uma IA pode errar números ou trocar "alta" por "queda" | A IA escreve só com marcadores, como `{dolar_dia}`. O código recusa números e palavras de direção escritos por ela e insere os valores calculados |
+| O Gemini pode falhar ou ficar lento | Tentativas e tempo limitados. Depois disso, entra um texto padrão, identificado na página |
+| O IBGE às vezes recusa os servidores do GitHub | O boletim segue com o calendário guardado, enquanto ele for válido |
+| O computador do GitHub Actions é apagado a cada execução | O banco fica na branch [`dados`](https://github.com/devlipee/MacroBrief/tree/dados), com um único commit, sem poluir o histórico do código |
+| Um robô parado não consegue avisar que parou | Um monitor externo avisa quando o sinal esperado não chega |
 
-Requer Python 3.13 ou mais recente.
+## Limites
+
+- A surpresa mostra quanto o resultado fugiu do esperado, não o motivo.
+- A conferência do texto da IA usa uma lista de palavras. Ela reduz o risco de erro, mas não cobre tudo.
+- O GitHub pode atrasar ou descartar execuções agendadas.
+- Se o Banco Central sair do ar, a página mantém os últimos dados e mostra a data da atualização.
+
+## Tecnologias
+
+| Área | Ferramentas |
+|---|---|
+| Linguagem e análise | Python 3.13, pandas |
+| Banco de dados | SQLite, com as principais consultas em [`sql/`](sql) |
+| Página, gráfico e e-mail | Jinja2 e SVG gerado em Python, sem JavaScript |
+| IA | Gemini, com saída estruturada validada por Pydantic |
+| Automação | GitHub Actions e GitHub Pages |
+| E-mail e monitoramento | Brevo e Healthchecks.io |
+| Qualidade | pytest e Ruff, executados a cada push |
+
+## Estrutura
+
+```text
+.github/          fluxos do GitHub Actions
+docs/             indicadores e configuração
+sql/              tabelas e consultas
+src/macrobrief/
+  coleta.py       APIs do Banco Central e do IBGE
+  banco.py        gravação no SQLite
+  atualizar.py    atualização dos dados
+  indicadores.py  surpresa do IPCA, dólar e Selic
+  grafico.py      gráfico em SVG e PNG
+  ia.py           pedido ao Gemini
+  resumo.py       conferência do texto e texto padrão
+  boletim.py      página e modelos de e-mail
+  enviar.py       envio pelo Brevo
+tests/            testes automatizados
+config.yaml       séries, janelas e limites dos indicadores
+```
+
+## Como rodar
+
+Requer Python 3.13 ou mais recente. Não precisa de nenhuma chave para gerar a página no seu computador.
 
 ```powershell
+git clone https://github.com/devlipee/MacroBrief.git
+cd MacroBrief
 py -3.13 -m venv .venv
 .venv\Scripts\python -m pip install -e ".[dev]"
+
+.venv\Scripts\python -m macrobrief.atualizar   # busca os dados
+.venv\Scripts\python -m macrobrief.boletim     # cria site/index.html
 ```
 
-## Atualizar os dados
+No Linux e no macOS, crie o ambiente com `python3.13 -m venv .venv` e troque `.venv\Scripts\python` por `.venv/bin/python`.
 
-Busca o IPCA, o Focus, o dólar, a Selic e o calendário do IBGE e grava tudo em `dados/macrobrief.db`:
+Outros comandos, com o mesmo início:
 
-```powershell
-.venv\Scripts\python -m macrobrief.atualizar
-```
-
-## Ver os indicadores
-
-Mostra a surpresa do IPCA nos últimos 24 meses, o dólar e a Selic:
-
-```powershell
-.venv\Scripts\python -m macrobrief.indicadores
-```
-
-As regras de cálculo estão no [dicionário de indicadores](docs/indicadores.md).
-
-## Escrever o resumo (opcional)
-
-O Gemini escreve três frases com os dados já calculados, e o programa confere o texto antes de usar. Sem a chave, o boletim sai com um texto padrão:
-
-```powershell
-$env:GEMINI_API_KEY = "sua-chave"
-.venv\Scripts\python -m macrobrief.ia
-```
-
-No GitHub, a chave fica em **Settings → Secrets and variables → Actions**, com o nome `GEMINI_API_KEY`. Nunca a coloque em um arquivo do projeto.
-
-## Gerar a página
-
-Cria a página em `site/index.html` e as prévias dos e-mails em `dados/previa_email.html` (completo) e `dados/previa_email_curto.html`. Todos podem ser abertos direto no navegador:
-
-```powershell
-.venv\Scripts\python -m macrobrief.boletim
-```
-
-## Enviar por e-mail (opcional)
-
-O envio usa o [Brevo](https://www.brevo.com) e roda no GitHub Actions, depois que a página é publicada:
-
-| E-mail | Quando sai |
+| Comando | O que faz |
 |---|---|
-| Completo, com a surpresa e o gráfico | No dia do IPCA, depois que o número é publicado |
-| Curto, com o resumo, o dólar e a Selic | Nos outros dias úteis, se houve cotação no dia útil anterior |
+| `-m macrobrief.indicadores` | Mostra os indicadores no terminal |
+| `-m pytest` | Roda os testes, sem internet |
+| `-m pytest -m api` | Confere se as APIs reais mantêm o formato |
 
-Cadastre estes nomes em **Settings → Secrets and variables → Actions**:
+Para ativar a IA, o e-mail e os alertas, veja o [guia de configuração](docs/configuracao.md).
 
-| Nome | Valor |
-|---|---|
-| `BREVO_API_KEY` | Chave de API do Brevo, com acesso só a e-mails transacionais |
-| `EMAIL_REMETENTE` | Endereço verificado no Brevo |
-| `EMAIL_DESTINATARIO` | Quem recebe o boletim. Para mais de uma pessoa, separe por vírgula |
+## Fontes e licença
 
-Para testar, use **Actions → Boletim → Run workflow** e escolha o tipo em "E-mail de teste". O teste vai só para o primeiro endereço. Sem os três nomes, o boletim funciona normalmente, só não envia e-mail.
+Dados do [Banco Central do Brasil](https://dadosabertos.bcb.gov.br/) (SGS e Expectativas de Mercado) e do [IBGE](https://servicodados.ibge.gov.br/api/docs/) (calendário de divulgações).
 
-Cada pessoa recebe uma mensagem separada, sem ver os outros endereços. Inclua só quem pediu para receber.
+Código sob a [licença MIT](LICENSE). A fonte Schibsted Grotesk usa a [licença OFL](src/macrobrief/fontes/OFL.txt).
 
-A chave do Brevo tem data de vencimento e também expira após 90 dias sem uso. Se os e-mails pararem, confira isso primeiro.
-
-## Receber alertas (opcional)
-
-No fim de cada execução agendada, o robô manda um sinal ao [Healthchecks.io](https://healthchecks.io). Ele avisa por e-mail em dois casos: se uma etapa falhar ou se nenhum sinal chegar no horário.
-
-1. Crie um check do tipo **Cron**, com a expressão `17 7 * * 1-5`, o fuso `America/Sao_Paulo` e tolerância (grace time) de 4 horas.
-2. Cadastre o endereço do check no GitHub, com o nome `HEALTHCHECKS_URL`.
-3. Para testar, use **Actions → Boletim → Run workflow** e marque "Simular falha".
-
-A tolerância de 4 horas dá tempo para as execuções seguintes da manhã corrigirem uma que falte. Sem o secret, o monitoramento fica desligado.
-
-## Rodar os testes
-
-```powershell
-.venv\Scripts\python -m pytest
-```
-
-Para conferir se as APIs do Banco Central e do IBGE ainda respondem no formato esperado (usa a internet):
-
-```powershell
-.venv\Scripts\python -m pytest -m api
-```
-
-Conteúdo informativo; não é recomendação de investimento.
+Conteúdo informativo. Não é recomendação de investimento.

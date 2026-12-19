@@ -40,6 +40,11 @@ jobs:
         run: bash .github/scripts/dados.sh recuperar
       - name: Atualizar os dados
         run: python -m macrobrief.atualizar
+      # Só este passo recebe a chave. Se o Gemini falhar, entra o texto padrão.
+      - name: Escrever o resumo
+        run: python -m macrobrief.ia
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       - name: Gerar a página
         run: python -m macrobrief.boletim
       - name: Salvar os dados

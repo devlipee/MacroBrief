@@ -24,6 +24,8 @@
 {% if frequencia %}
   <tr><td style="padding-bottom:24px">{{ frequencia }}</td></tr>
 {% endif %}
+  <tr><td style="padding-bottom:4px">{{ texto }}</td></tr>
+  <tr><td style="padding-bottom:24px;color:{{ cores['tinta-suave'] }};font-size:14px">{% if texto_da_ia %}Texto escrito por inteligência artificial (Gemini), com números calculados e inseridos pelo programa.{% else %}Texto padrão, montado pelo programa sem inteligência artificial.{% endif %}</td></tr>
   <tr><td style="padding-bottom:20px"><img src="{{ url_imagem }}" width="{{ largura_imagem }}" alt="{{ resumo }}" style="display:block;width:100%;max-width:{{ largura_imagem }}px;height:auto;border:0"></td></tr>
 {% if proximo %}
   <tr><td style="padding-bottom:20px">O próximo IPCA, de {{ f.mes_por_extenso(proximo.mes_referencia) }}, sai em {{ f.dia_em_brasilia(proximo.divulgado_em) }}, às {{ f.hora_em_brasilia(proximo.divulgado_em) }}.{% if proximo.esperado is not none %} Até agora, o mercado espera {{ f.porcentagem(proximo.esperado) }}.{% endif %}</td></tr>

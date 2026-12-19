@@ -50,6 +50,17 @@ Mostra a surpresa do IPCA nos últimos 24 meses, o dólar e a Selic:
 
 As regras de cálculo estão no [dicionário de indicadores](docs/indicadores.md).
 
+## Escrever o resumo (opcional)
+
+O Gemini escreve três frases com os dados já calculados, e o programa confere o texto antes de usar. Sem a chave, o boletim sai com um texto padrão:
+
+```powershell
+$env:GEMINI_API_KEY = "sua-chave"
+.venv\Scripts\python -m macrobrief.ia
+```
+
+No GitHub, a chave fica em **Settings → Secrets and variables → Actions**, com o nome `GEMINI_API_KEY`. Nunca a coloque em um arquivo do projeto.
+
 ## Gerar a página
 
 Cria a página em `site/index.html` e uma prévia do e-mail em `dados/previa_email.html`. Os dois podem ser abertos direto no navegador:

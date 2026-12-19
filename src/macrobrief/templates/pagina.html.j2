@@ -31,6 +31,16 @@
     <p class="nota">Divulgado pelo IBGE em {{ f.dia_em_brasilia(ultima.divulgado_em) }}. Expectativa: mediana da pesquisa Focus de {{ f.dia(ultima.data_pesquisa) }}.</p>
   </section>
 
+  <section>
+    <h2>Resumo</h2>
+    <p class="destaque">{{ texto }}</p>
+{% if texto_da_ia %}
+    <p class="nota">Texto escrito por inteligência artificial (Gemini). Os números e as comparações são calculados e inseridos pelo programa.</p>
+{% else %}
+    <p class="nota">Texto padrão, montado pelo programa sem inteligência artificial.</p>
+{% endif %}
+  </section>
+
   <section aria-labelledby="titulo-grafico">
     <h2 id="titulo-grafico">Quanto o IPCA fugiu do esperado</h2>
     <p>Diferença entre o IPCA de cada mês e o que o mercado esperava, em pontos percentuais (p.p.). A linha do zero é a expectativa.</p>

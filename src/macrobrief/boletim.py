@@ -11,6 +11,7 @@ from macrobrief import formatos, grafico
 from macrobrief.banco import abrir_banco
 from macrobrief.config import RAIZ, carregar_config
 from macrobrief.indicadores import Dolar, Indicadores, Surpresa, calcular_indicadores
+from macrobrief.resumo import GEMINI, Resumo, buscar_resumo
 
 PASTA_SITE = RAIZ / "site"
 PREVIA_DO_EMAIL = RAIZ / "dados" / "previa_email.html"
@@ -23,9 +24,11 @@ AMBIENTE = Environment(
 )
 
 
-def montar_pagina(indicadores: Indicadores, config: dict[str, Any], agora: datetime) -> str:
+def montar_pagina(
+    indicadores: Indicadores, texto: Resumo, config: dict[str, Any], agora: datetime
+) -> str:
     """Gera o HTML da página a partir dos indicadores já calculados."""
-    surpresas, conteudo = indicadores.surpresas, _conteudo(indicadores, config)
+    surpresas, conteudo = indicadores.surpresas, _conteudo(indicadores, texto, config)
     svgs = [
         grafico.gerar_svg(surpresas, conteudo["tolerancia"], conteudo["resumo"], formato)
         for formato in (grafico.CELULAR, grafico.COMPUTADOR)
@@ -35,17 +38,19 @@ def montar_pagina(indicadores: Indicadores, config: dict[str, Any], agora: datet
     )
 
 
-def montar_email(indicadores: Indicadores, config: dict[str, Any], url_imagem: str) -> str:
+def montar_email(
+    indicadores: Indicadores, texto: Resumo, config: dict[str, Any], url_imagem: str
+) -> str:
     """Gera o HTML do e-mail. O resultado vem em texto, antes da imagem do gráfico."""
     return AMBIENTE.get_template("email.html.j2").render(
-        **_conteudo(indicadores, config),
+        **_conteudo(indicadores, texto, config),
         url_imagem=url_imagem,
         largura_imagem=grafico.EMAIL.largura,
         cores=grafico.CORES_DO_EMAIL,
     )
 
 
-def _conteudo(indicadores: Indicadores, config: dict[str, Any]) -> dict[str, Any]:
+def _conteudo(indicadores: Indicadores, texto: Resumo, config: dict[str, Any]) -> dict[str, Any]:
     """O que a página e o e-mail têm em comum."""
     surpresas, dolar = indicadores.surpresas, indicadores.dolar
     if not surpresas:
@@ -55,6 +60,8 @@ def _conteudo(indicadores: Indicadores, config: dict[str, Any]) -> dict[str, Any
         "manchete": escrever_manchete(surpresas[-1]),
         "frequencia": escrever_frequencia(surpresas),
         "resumo": escrever_resumo(surpresas),
+        "texto": texto.texto,
+        "texto_da_ia": texto.origem == GEMINI,
         "ultima": surpresas[-1],
         "proximo": indicadores.proximo,
         "dolar": dolar,
@@ -129,8 +136,9 @@ def main() -> None:
     config, agora = carregar_config(), datetime.now(UTC)
     with abrir_banco(RAIZ / config["banco"]["caminho"]) as conexao:
         indicadores = calcular_indicadores(conexao, config, agora)
+        texto = buscar_resumo(conexao, indicadores, config)
     surpresas = indicadores.surpresas
-    pagina = montar_pagina(indicadores, config, agora)
+    pagina = montar_pagina(indicadores, texto, config, agora)
 
     (PASTA_SITE / "fontes").mkdir(parents=True, exist_ok=True)
     for fonte in grafico.FONTES:
@@ -141,7 +149,7 @@ def main() -> None:
     imagem = PASTA_SITE / f"surpresa-ipca-{surpresas[-1].mes_referencia:%Y-%m}.png"
     tolerancia = config["surpresa"]["tolerancia_pp"]
     imagem.write_bytes(grafico.gerar_png(surpresas, tolerancia, escrever_resumo(surpresas)))
-    email = montar_email(indicadores, config, url_imagem=imagem.as_uri())
+    email = montar_email(indicadores, texto, config, url_imagem=imagem.as_uri())
     PREVIA_DO_EMAIL.write_text(email, encoding="utf-8", newline="\n")
 
     print(f"Página: {PASTA_SITE / 'index.html'}")

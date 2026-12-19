@@ -7,7 +7,7 @@ salvar o banco quando há dado novo.
 import sqlite3
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 from macrobrief.coleta import Divulgacao, Expectativa, Observacao
@@ -98,6 +98,18 @@ def salvar_divulgacoes(conexao: sqlite3.Connection, dados: Iterable[Divulgacao])
             """,
             [(d.mes_referencia.isoformat(), _horario(d.divulgado_em)) for d in dados],
         )
+
+
+def ler_divulgacoes(conexao: sqlite3.Connection) -> list[Divulgacao]:
+    """Lê o calendário guardado, em ordem de divulgação."""
+    linhas = conexao.execute("SELECT * FROM divulgacoes_ipca ORDER BY divulgado_em")
+    return [
+        Divulgacao(
+            mes_referencia=date.fromisoformat(linha["mes_referencia"]),
+            divulgado_em=datetime.fromisoformat(linha["divulgado_em"]),
+        )
+        for linha in linhas
+    ]
 
 
 def _horario(momento: datetime) -> str:

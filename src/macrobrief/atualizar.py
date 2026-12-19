@@ -7,29 +7,31 @@ from typing import Any
 from macrobrief import coleta
 from macrobrief.banco import (
     abrir_banco,
+    ler_divulgacoes,
     salvar_divulgacoes,
     salvar_expectativas,
     salvar_observacoes,
 )
-from macrobrief.coleta import Divulgacao, ErroDeColeta
+from macrobrief.coleta import Divulgacao, ErroDeColeta, ErroDeFormato
 from macrobrief.config import RAIZ, carregar_config
 from macrobrief.formatos import BRASILIA
 
 # O Focus chega com alguns dias de atraso, então os meses recentes são buscados de novo.
 DIAS_PARA_REVER_FOCUS = 30
+# O IPCA é mensal: até este prazo depois da última data guardada, não há outra divulgação.
+DIAS_DE_VALIDADE_DO_CALENDARIO = 25
 # A meta da Selic pode ficar mais de um ano parada; dois anos alcançam a última mudança.
 DIAS_DE_SELIC = 730
 
 
 def atualizar_ipca(conexao: sqlite3.Connection, config: dict[str, Any], agora: datetime) -> None:
     """Busca calendário, IPCA e Focus dos últimos meses e do próximo a ser divulgado."""
-    calendario = coleta.coletar_calendario_ipca(config["ibge"]["produto_ipca"])
+    calendario = _obter_calendario(conexao, config, agora)
     divulgados = [d for d in calendario if d.divulgado_em <= agora]
     divulgados = divulgados[-config["surpresa"]["historico_meses"] :]
     proximos = [d for d in calendario if d.divulgado_em > agora][:1]
     if not divulgados:
         raise ErroDeColeta("O calendário do IBGE não tem nenhuma divulgação passada")
-    salvar_divulgacoes(conexao, calendario)
 
     serie = config["series_sgs"]["ipca"]
     inicio, fim = divulgados[0].mes_referencia, divulgados[-1].mes_referencia
@@ -42,6 +44,31 @@ def atualizar_ipca(conexao: sqlite3.Connection, config: dict[str, Any], agora: d
             mes = divulgacao.mes_referencia
             pesquisas = coleta.coletar_focus_ipca(mes, base, desde=mes)
             salvar_expectativas(conexao, pesquisas, agora)
+
+
+def _obter_calendario(
+    conexao: sqlite3.Connection, config: dict[str, Any], agora: datetime
+) -> list[Divulgacao]:
+    """Busca o calendário no IBGE ou, se ele não responder, usa o que está guardado.
+
+    O IBGE às vezes recusa os computadores do GitHub (HTTP 403). As datas raramente
+    mudam, então isso não precisa parar o boletim. A cópia deixa de servir quando já
+    poderia faltar nela uma divulgação. Uma mudança no formato da resposta continua sendo erro.
+    """
+    try:
+        calendario = coleta.coletar_calendario_ipca(config["ibge"]["produto_ipca"])
+    except ErroDeFormato:
+        raise
+    except ErroDeColeta as erro:
+        calendario = ler_divulgacoes(conexao)
+        validade = timedelta(days=DIAS_DE_VALIDADE_DO_CALENDARIO)
+        if not calendario or agora > calendario[-1].divulgado_em + validade:
+            raise
+        motivo = " ".join(str(erro).split())[:120]
+        print(f"::warning::IBGE indisponível; usando o calendário guardado. {motivo}")
+    else:
+        salvar_divulgacoes(conexao, calendario)
+    return calendario
 
 
 def atualizar_dolar_e_selic(

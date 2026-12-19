@@ -19,7 +19,7 @@ O GitHub Actions atualiza os dados e publica a página nos dias úteis, sem pass
 | 9h23, 10h23 e 11h23 | Pegar o IPCA, que o IBGE divulga às 9h |
 | 15h43 | Checagem da tarde |
 
-Todas as execuções fazem o mesmo trabalho, então uma corrige a falha da outra. O GitHub pode atrasar ou descartar execuções agendadas quando há muita fila. Se uma fonte sair do ar, a página continua com os últimos dados e a data da última atualização.
+Todas as execuções fazem o mesmo trabalho, então uma corrige a falha da outra. O GitHub pode atrasar ou descartar execuções agendadas quando há muita fila. Se uma fonte sair do ar, a página continua com os últimos dados e a data da última atualização. Se for só o calendário do IBGE, o boletim segue com o calendário já guardado.
 
 O banco fica na branch [`dados`](https://github.com/devlipee/MacroBrief/tree/dados), mantida pelo robô do GitHub.
 

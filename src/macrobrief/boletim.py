@@ -11,10 +11,11 @@ from macrobrief import formatos, grafico
 from macrobrief.banco import abrir_banco
 from macrobrief.config import RAIZ, carregar_config
 from macrobrief.indicadores import Dolar, Indicadores, Surpresa, calcular_indicadores
-from macrobrief.resumo import GEMINI, Resumo, buscar_resumo
+from macrobrief.resumo import GEMINI, Resumo, buscar_resumo, descrever_movimento
 
 PASTA_SITE = RAIZ / "site"
-PREVIA_DO_EMAIL = RAIZ / "dados" / "previa_email.html"
+PREVIA_COMPLETO = RAIZ / "dados" / "previa_email.html"
+PREVIA_CURTO = RAIZ / "dados" / "previa_email_curto.html"
 AMBIENTE = Environment(
     loader=FileSystemLoader(Path(__file__).parent / "templates"),
     autoescape=True,
@@ -39,11 +40,18 @@ def montar_pagina(
 
 
 def montar_email(
-    indicadores: Indicadores, texto: Resumo, config: dict[str, Any], url_imagem: str
+    indicadores: Indicadores, texto: Resumo, config: dict[str, Any], url_imagem: str | None
 ) -> str:
-    """Gera o HTML do e-mail. O resultado vem em texto, antes da imagem do gráfico."""
+    """Gera o HTML do e-mail.
+
+    Com a imagem do gráfico, é o completo, do dia do IPCA. Sem ela, é o curto, que
+    abre com o dólar.
+    """
     return AMBIENTE.get_template("email.html.j2").render(
         **_conteudo(indicadores, texto, config),
+        titulo=escrever_manchete(indicadores.surpresas[-1])
+        if url_imagem
+        else escrever_manchete_do_dolar(indicadores.dolar),
         url_imagem=url_imagem,
         largura_imagem=grafico.EMAIL.largura,
         cores=grafico.CORES_DO_EMAIL,
@@ -81,6 +89,20 @@ def escrever_manchete(s: Surpresa) -> str:
         return f"O IPCA de {mes} ainda não pode ser comparado com o que o mercado esperava"
     comparacao = "em linha com o" if s.classificacao == "em linha" else f"{s.classificacao} do"
     return f"O IPCA de {mes} veio {comparacao} que o mercado esperava"
+
+
+def escrever_manchete_do_dolar(dolar: Dolar | None) -> str:
+    if dolar is None:
+        return "Boletim do dia, sem cotação do dólar"
+    cotacao = f"Dólar a {formatos.reais(dolar.cotacao)}"
+    if dolar.variacao_dia is None:
+        return cotacao
+    return f"{cotacao}, com {descrever_movimento(dolar.variacao_dia)} no dia"
+
+
+def nome_da_imagem(surpresas: list[Surpresa]) -> str:
+    """O mês no nome evita que o programa de e-mail mostre uma imagem antiga guardada."""
+    return f"surpresa-ipca-{surpresas[-1].mes_referencia:%Y-%m}.png"
 
 
 def escrever_frequencia(surpresas: list[Surpresa]) -> str:
@@ -145,15 +167,15 @@ def main() -> None:
         shutil.copy(fonte, PASTA_SITE / "fontes")
     (PASTA_SITE / "index.html").write_text(pagina, encoding="utf-8", newline="\n")
 
-    # O mês no nome evita que o programa de e-mail mostre uma imagem antiga guardada.
-    imagem = PASTA_SITE / f"surpresa-ipca-{surpresas[-1].mes_referencia:%Y-%m}.png"
+    imagem = PASTA_SITE / nome_da_imagem(surpresas)
     tolerancia = config["surpresa"]["tolerancia_pp"]
     imagem.write_bytes(grafico.gerar_png(surpresas, tolerancia, escrever_resumo(surpresas)))
-    email = montar_email(indicadores, texto, config, url_imagem=imagem.as_uri())
-    PREVIA_DO_EMAIL.write_text(email, encoding="utf-8", newline="\n")
+    for previa, url in ((PREVIA_COMPLETO, imagem.as_uri()), (PREVIA_CURTO, None)):
+        email = montar_email(indicadores, texto, config, url_imagem=url)
+        previa.write_text(email, encoding="utf-8", newline="\n")
 
     print(f"Página: {PASTA_SITE / 'index.html'}")
-    print(f"Prévia do e-mail: {PREVIA_DO_EMAIL}")
+    print(f"Prévias do e-mail: {PREVIA_COMPLETO} e {PREVIA_CURTO}")
 
 
 if __name__ == "__main__":

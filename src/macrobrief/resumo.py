@@ -91,9 +91,9 @@ def montar_fatos(indicadores: Indicadores, config: dict[str, Any]) -> dict[str, 
         "resultado": _resultado(s.classificacao),
         "esperado": f"projeção de {formatos.porcentagem(s.esperado)} para {mes}",
         "dolar": f"dólar a {formatos.reais(dolar.cotacao)}",
-        "dolar_dia": f"{_movimento(dolar.variacao_dia)} no dia",
-        "dolar_semana": f"{_movimento(dolar.variacao_semana)} em {semana} dias úteis",
-        "dolar_mes": f"{_movimento(dolar.variacao_mes)} em {mes_util} dias úteis",
+        "dolar_dia": f"{descrever_movimento(dolar.variacao_dia)} no dia",
+        "dolar_semana": f"{descrever_movimento(dolar.variacao_semana)} em {semana} dias úteis",
+        "dolar_mes": f"{descrever_movimento(dolar.variacao_mes)} em {mes_util} dias úteis",
         "selic": f"Selic em {formatos.porcentagem(selic.meta)} ao ano",
         "proximo_ipca": (
             f"IPCA de {mes_seguinte}, com divulgação em"
@@ -113,7 +113,8 @@ def _resultado(classificacao: str) -> str:
     return f"{inicio} esperado pelo mercado"
 
 
-def _movimento(variacao: float) -> str:
+def descrever_movimento(variacao: float) -> str:
+    """Alta, queda ou estabilidade, já com o arredondamento que o leitor vê."""
     valor = formatos.numero(variacao)
     if valor == "0,00":
         return "estabilidade"
@@ -173,7 +174,7 @@ def escrever_padrao(indicadores: Indicadores) -> str:
         frases = [f"O IPCA de {mes} ainda não pode ser comparado com o esperado pelo mercado."]
     if dolar:
         variacao = dolar.variacao_dia
-        movimento = "" if variacao is None else f", com {_movimento(variacao)} no dia"
+        movimento = "" if variacao is None else f", com {descrever_movimento(variacao)} no dia"
         cotacao = formatos.reais(dolar.cotacao)
         frases.append(f"Em {formatos.dia(dolar.data)}, o dólar ficou em {cotacao}{movimento}.")
     if selic:

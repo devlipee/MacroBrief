@@ -10,7 +10,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from macrobrief import formatos, grafico
 from macrobrief.banco import abrir_banco
 from macrobrief.config import RAIZ, carregar_config
-from macrobrief.indicadores import ProximoIpca, Surpresa, buscar_proximo_ipca, calcular_surpresas
+from macrobrief.indicadores import Dolar, Indicadores, Surpresa, calcular_indicadores
 
 PASTA_SITE = RAIZ / "site"
 PREVIA_DO_EMAIL = RAIZ / "dados" / "previa_email.html"
@@ -23,14 +23,9 @@ AMBIENTE = Environment(
 )
 
 
-def montar_pagina(
-    surpresas: list[Surpresa],
-    proximo: ProximoIpca | None,
-    config: dict[str, Any],
-    agora: datetime,
-) -> str:
+def montar_pagina(indicadores: Indicadores, config: dict[str, Any], agora: datetime) -> str:
     """Gera o HTML da página a partir dos indicadores já calculados."""
-    conteudo = _conteudo(surpresas, proximo, config)
+    surpresas, conteudo = indicadores.surpresas, _conteudo(indicadores, config)
     svgs = [
         grafico.gerar_svg(surpresas, conteudo["tolerancia"], conteudo["resumo"], formato)
         for formato in (grafico.CELULAR, grafico.COMPUTADOR)
@@ -40,25 +35,19 @@ def montar_pagina(
     )
 
 
-def montar_email(
-    surpresas: list[Surpresa],
-    proximo: ProximoIpca | None,
-    config: dict[str, Any],
-    url_imagem: str,
-) -> str:
+def montar_email(indicadores: Indicadores, config: dict[str, Any], url_imagem: str) -> str:
     """Gera o HTML do e-mail. O resultado vem em texto, antes da imagem do gráfico."""
     return AMBIENTE.get_template("email.html.j2").render(
-        **_conteudo(surpresas, proximo, config),
+        **_conteudo(indicadores, config),
         url_imagem=url_imagem,
         largura_imagem=grafico.EMAIL.largura,
         cores=grafico.CORES_DO_EMAIL,
     )
 
 
-def _conteudo(
-    surpresas: list[Surpresa], proximo: ProximoIpca | None, config: dict[str, Any]
-) -> dict[str, Any]:
+def _conteudo(indicadores: Indicadores, config: dict[str, Any]) -> dict[str, Any]:
     """O que a página e o e-mail têm em comum."""
+    surpresas, dolar = indicadores.surpresas, indicadores.dolar
     if not surpresas:
         raise ValueError("Não há nenhum IPCA divulgado no banco. Rode macrobrief.atualizar antes.")
     return {
@@ -67,7 +56,12 @@ def _conteudo(
         "frequencia": escrever_frequencia(surpresas),
         "resumo": escrever_resumo(surpresas),
         "ultima": surpresas[-1],
-        "proximo": proximo,
+        "proximo": indicadores.proximo,
+        "dolar": dolar,
+        "posicao_dolar": escrever_posicao_do_dolar(dolar) if dolar else "",
+        "alerta_dolar": escrever_alerta_do_dolar(dolar, config) if dolar else "",
+        "selic": indicadores.selic,
+        "regras_dolar": config["dolar"],
         "tolerancia": config["surpresa"]["tolerancia_pp"],
         "endereco": config["site"]["endereco"],
         "repositorio": config["site"]["repositorio"],
@@ -108,12 +102,35 @@ def escrever_resumo(surpresas: list[Surpresa]) -> str:
     )
 
 
+def escrever_posicao_do_dolar(dolar: Dolar) -> str:
+    """Diz se a cotação está alta ou baixa para o período. Vazio se faltar histórico."""
+    if dolar.percentil is None:
+        return ""
+    if dolar.percentil == 100:
+        return "É a maior cotação dos últimos 12 meses."
+    if dolar.percentil == 0:
+        return "É a menor cotação dos últimos 12 meses."
+    # Só os extremos acima são 0% e 100%; o arredondamento não pode criar outros.
+    percentil = min(99, max(1, round(dolar.percentil)))
+    return f"A cotação é maior que {percentil}% das registradas nos últimos 12 meses."
+
+
+def escrever_alerta_do_dolar(dolar: Dolar, config: dict[str, Any]) -> str:
+    """Descreve um movimento fora do comum, sem dizer o motivo. Vazio em dias normais."""
+    if not dolar.incomum:
+        return ""
+    return (
+        f"A variação do dia foi incomum: passou de {formatos.porcentagem(dolar.limite_alerta)},"
+        f" limite calculado com os {config['dolar']['alerta_janela_dias']} dias úteis anteriores."
+    )
+
+
 def main() -> None:
     config, agora = carregar_config(), datetime.now(UTC)
     with abrir_banco(RAIZ / config["banco"]["caminho"]) as conexao:
-        surpresas = calcular_surpresas(conexao, config, agora)
-        proximo = buscar_proximo_ipca(conexao, config, agora)
-    pagina = montar_pagina(surpresas, proximo, config, agora)
+        indicadores = calcular_indicadores(conexao, config, agora)
+    surpresas = indicadores.surpresas
+    pagina = montar_pagina(indicadores, config, agora)
 
     (PASTA_SITE / "fontes").mkdir(parents=True, exist_ok=True)
     for fonte in grafico.FONTES:
@@ -124,7 +141,7 @@ def main() -> None:
     imagem = PASTA_SITE / f"surpresa-ipca-{surpresas[-1].mes_referencia:%Y-%m}.png"
     tolerancia = config["surpresa"]["tolerancia_pp"]
     imagem.write_bytes(grafico.gerar_png(surpresas, tolerancia, escrever_resumo(surpresas)))
-    email = montar_email(surpresas, proximo, config, url_imagem=imagem.as_uri())
+    email = montar_email(indicadores, config, url_imagem=imagem.as_uri())
     PREVIA_DO_EMAIL.write_text(email, encoding="utf-8", newline="\n")
 
     print(f"Página: {PASTA_SITE / 'index.html'}")

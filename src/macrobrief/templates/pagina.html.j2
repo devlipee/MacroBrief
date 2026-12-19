@@ -26,7 +26,7 @@
       <div><dt>Surpresa</dt><dd>{{ f.pontos(ultima.surpresa) }}</dd></div>
     </dl>
 {% if frequencia %}
-    <p class="frequencia">{{ frequencia }}</p>
+    <p class="destaque">{{ frequencia }}</p>
 {% endif %}
     <p class="nota">Divulgado pelo IBGE em {{ f.dia_em_brasilia(ultima.divulgado_em) }}. Expectativa: mediana da pesquisa Focus de {{ f.dia(ultima.data_pesquisa) }}.</p>
   </section>
@@ -59,11 +59,38 @@
 {% if proximo %}
   <section>
     <h2>Próximo IPCA</h2>
-    <p class="proximo">O resultado de {{ f.mes_por_extenso(proximo.mes_referencia) }} sai em <strong>{{ f.dia_em_brasilia(proximo.divulgado_em) }}, às {{ f.hora_em_brasilia(proximo.divulgado_em) }}</strong>.
+    <p class="destaque">O resultado de {{ f.mes_por_extenso(proximo.mes_referencia) }} sai em <strong>{{ f.dia_em_brasilia(proximo.divulgado_em) }}, às {{ f.hora_em_brasilia(proximo.divulgado_em) }}</strong>.
 {% if proximo.esperado is not none %}
       Até agora, o mercado espera <strong>{{ f.porcentagem(proximo.esperado) }}</strong>, segundo a pesquisa Focus de {{ f.dia(proximo.data_pesquisa) }}.
 {% endif %}
     </p>
+  </section>
+{% endif %}
+
+{% if dolar %}
+  <section>
+    <h2>Dólar</h2>
+    <dl class="numeros">
+      <div><dt>Cotação de {{ f.dia(dolar.data) }}</dt><dd>{{ f.reais(dolar.cotacao) }}</dd></div>
+      <div><dt>No dia</dt><dd>{{ f.variacao(dolar.variacao_dia) }}</dd></div>
+      <div><dt>Em {{ regras_dolar.semana_dias }} dias úteis</dt><dd>{{ f.variacao(dolar.variacao_semana) }}</dd></div>
+      <div><dt>Em {{ regras_dolar.mes_dias }} dias úteis</dt><dd>{{ f.variacao(dolar.variacao_mes) }}</dd></div>
+    </dl>
+{% if alerta_dolar %}
+    <p class="destaque"><strong>{{ alerta_dolar }}</strong></p>
+{% endif %}
+{% if posicao_dolar %}
+    <p class="destaque">{{ posicao_dolar }}</p>
+{% endif %}
+    <p class="nota">Taxa oficial do Banco Central (PTAX), venda. Média das últimas {{ regras_dolar.media_movel_dias }} cotações: {{ f.reais(dolar.media_movel) }}.</p>
+  </section>
+{% endif %}
+
+{% if selic %}
+  <section>
+    <h2>Selic</h2>
+    <p class="destaque">A meta é de <strong>{{ f.porcentagem(selic.meta) }} ao ano</strong>{% if selic.vigente_desde %}, em vigor desde {{ f.dia(selic.vigente_desde) }}. Antes, era de {{ f.porcentagem(selic.anterior) }}{% endif %}.</p>
+    <p class="nota">A Selic é a taxa básica de juros, definida pelo Comitê de Política Monetária (Copom) do Banco Central.</p>
   </section>
 {% endif %}
 

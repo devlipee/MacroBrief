@@ -28,6 +28,31 @@
 {% if proximo %}
   <tr><td style="padding-bottom:20px">O próximo IPCA, de {{ f.mes_por_extenso(proximo.mes_referencia) }}, sai em {{ f.dia_em_brasilia(proximo.divulgado_em) }}, às {{ f.hora_em_brasilia(proximo.divulgado_em) }}.{% if proximo.esperado is not none %} Até agora, o mercado espera {{ f.porcentagem(proximo.esperado) }}.{% endif %}</td></tr>
 {% endif %}
+{% if dolar %}
+  <tr><td><h2 style="margin:8px 0 8px;font-size:20px;line-height:1.2">Dólar</h2></td></tr>
+  <tr><td style="padding-bottom:12px">
+    <table role="presentation" cellpadding="0" cellspacing="0">
+{% for rotulo, valor in [
+  ("Cotação de " ~ f.dia(dolar.data), f.reais(dolar.cotacao)),
+  ("No dia", f.variacao(dolar.variacao_dia)),
+  ("Em " ~ regras_dolar.semana_dias ~ " dias úteis", f.variacao(dolar.variacao_semana)),
+  ("Em " ~ regras_dolar.mes_dias ~ " dias úteis", f.variacao(dolar.variacao_mes)),
+] %}
+      <tr><td style="padding:2px 20px 2px 0;color:{{ cores['tinta-suave'] }}">{{ rotulo }}</td><td style="padding:2px 0;font-size:18px;font-weight:bold">{{ valor }}</td></tr>
+{% endfor %}
+    </table>
+  </td></tr>
+{% if alerta_dolar %}
+  <tr><td style="padding-bottom:12px;font-weight:bold">{{ alerta_dolar }}</td></tr>
+{% endif %}
+{% if posicao_dolar %}
+  <tr><td style="padding-bottom:20px">{{ posicao_dolar }}</td></tr>
+{% endif %}
+{% endif %}
+{% if selic %}
+  <tr><td><h2 style="margin:8px 0 8px;font-size:20px;line-height:1.2">Selic</h2></td></tr>
+  <tr><td style="padding-bottom:24px">A meta é de <strong>{{ f.porcentagem(selic.meta) }} ao ano</strong>{% if selic.vigente_desde %}, em vigor desde {{ f.dia(selic.vigente_desde) }}. Antes, era de {{ f.porcentagem(selic.anterior) }}{% endif %}.</td></tr>
+{% endif %}
   <tr><td style="padding-bottom:28px"><a href="{{ endereco }}" style="color:{{ cores['abaixo'] }};font-weight:bold">Ver a página completa, com a tabela dos meses</a></td></tr>
   <tr><td style="padding-top:16px;border-top:1px solid {{ cores['linha'] }};color:{{ cores['tinta-suave'] }};font-size:14px">p.p. = pontos percentuais. Expectativa: mediana da pesquisa Focus de {{ f.dia(ultima.data_pesquisa) }}.<br>Fontes: Banco Central do Brasil (SGS e Expectativas de Mercado) e IBGE (calendário de divulgações).<br>Conteúdo informativo. Não é recomendação de investimento.</td></tr>
 </table>

@@ -3,7 +3,7 @@
 [![Testes](https://github.com/devlipee/MacroBrief/actions/workflows/testes.yml/badge.svg)](https://github.com/devlipee/MacroBrief/actions/workflows/testes.yml)
 [![Boletim](https://github.com/devlipee/MacroBrief/actions/workflows/boletim.yml/badge.svg)](https://github.com/devlipee/MacroBrief/actions/workflows/boletim.yml)
 
-Boletim econômico automático que compara o IPCA com o que o mercado esperava (Boletim Focus), usando dados públicos do Banco Central e do IBGE.
+Boletim econômico automático que compara o IPCA com o que o mercado esperava (Boletim Focus) e acompanha o dólar e a Selic, usando dados públicos do Banco Central e do IBGE.
 
 **Veja o boletim: <https://devlipee.github.io/MacroBrief/>**
 
@@ -34,15 +34,15 @@ py -3.13 -m venv .venv
 
 ## Atualizar os dados
 
-Busca o IPCA, o Focus e o calendário do IBGE e grava tudo em `dados/macrobrief.db`:
+Busca o IPCA, o Focus, o dólar, a Selic e o calendário do IBGE e grava tudo em `dados/macrobrief.db`:
 
 ```powershell
 .venv\Scripts\python -m macrobrief.atualizar
 ```
 
-## Ver as surpresas do IPCA
+## Ver os indicadores
 
-Mostra o IPCA realizado, o que o mercado esperava e a diferença, nos últimos 24 meses:
+Mostra a surpresa do IPCA nos últimos 24 meses, o dólar e a Selic:
 
 ```powershell
 .venv\Scripts\python -m macrobrief.indicadores

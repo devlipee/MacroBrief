@@ -5,16 +5,19 @@ from datetime import UTC, date, datetime
 import pytest
 
 from macrobrief.boletim import (
+    escrever_alerta_do_dolar,
     escrever_frequencia,
     escrever_manchete,
+    escrever_posicao_do_dolar,
     montar_email,
     montar_pagina,
 )
-from macrobrief.indicadores import ProximoIpca, Surpresa
+from macrobrief.indicadores import Dolar, Indicadores, ProximoIpca, Selic, Surpresa
 
 AGORA = datetime(2026, 12, 18, 10, 17, tzinfo=UTC)
 CONFIG = {
     "surpresa": {"tolerancia_pp": 0.05},
+    "dolar": {"semana_dias": 5, "mes_dias": 21, "media_movel_dias": 20, "alerta_janela_dias": 60},
     "site": {
         "endereco": "https://exemplo.github.io/repo/",
         "repositorio": "https://github.com/exemplo/repo",
@@ -44,6 +47,21 @@ PROXIMO = ProximoIpca(
     data_pesquisa=date(2026, 12, 11),
     esperado=0.6973,
 )
+DOLAR = Dolar(
+    data=date(2026, 12, 17),
+    cotacao=5.7256,
+    variacao_dia=-0.754,
+    variacao_semana=0.9,
+    variacao_mes=3.217,
+    media_movel=5.694,
+    percentil=97.6,
+    limite_alerta=1.5,
+)
+SELIC = Selic(meta=13.75, vigente_desde=date(2026, 9, 17), anterior=14.0)
+
+
+def indicadores(surpresas, proximo=PROXIMO, dolar=DOLAR, selic=SELIC):
+    return Indicadores(surpresas, proximo, dolar, selic)
 
 
 @pytest.mark.parametrize(
@@ -62,7 +80,7 @@ def test_manchete_diz_o_resultado_certo(classificacao, final):
 
 
 def test_pagina_mostra_os_numeros_e_as_datas():
-    html = montar_pagina([MARCO], PROXIMO, CONFIG, AGORA)
+    html = montar_pagina(indicadores([MARCO]), CONFIG, AGORA)
 
     for texto in (
         "0,88%",
@@ -79,7 +97,7 @@ def test_pagina_mostra_os_numeros_e_as_datas():
 
 
 def test_dado_ausente_aparece_como_indisponivel():
-    html = montar_pagina([MARCO, SEM_IPCA], None, CONFIG, AGORA)
+    html = montar_pagina(indicadores([MARCO, SEM_IPCA], None), CONFIG, AGORA)
 
     assert "<dd>indisponível</dd>" in html
     assert "None" not in html
@@ -87,7 +105,7 @@ def test_dado_ausente_aparece_como_indisponivel():
 
 
 def test_pagina_funciona_sem_javascript_e_sem_outros_sites():
-    html = montar_pagina([MARCO], PROXIMO, CONFIG, AGORA)
+    html = montar_pagina(indicadores([MARCO]), CONFIG, AGORA)
 
     assert html.count("<svg") == 2  # celular e computador
     assert "<script" not in html
@@ -107,7 +125,7 @@ def test_frequencia_diz_se_o_resultado_e_raro_ou_comum():
 
 
 def test_email_traz_o_resultado_em_texto_antes_da_imagem():
-    html = montar_email([MARCO, MARCO], PROXIMO, CONFIG, url_imagem="https://exemplo/g.png")
+    html = montar_email(indicadores([MARCO, MARCO]), CONFIG, url_imagem="https://exemplo/g.png")
     antes, depois = html.split("<img", 1)
 
     for texto in ("O IPCA de março veio acima", "0,88%", "0,55%", "+0,33 p.p."):
@@ -120,7 +138,7 @@ def test_email_traz_o_resultado_em_texto_antes_da_imagem():
 
 
 def test_email_sem_dado_mostra_indisponivel():
-    html = montar_email([MARCO, SEM_IPCA], None, CONFIG, url_imagem="g.png")
+    html = montar_email(indicadores([MARCO, SEM_IPCA], None), CONFIG, url_imagem="g.png")
 
     assert "indisponível" in html
     assert "None" not in html
@@ -128,4 +146,60 @@ def test_email_sem_dado_mostra_indisponivel():
 
 def test_sem_dados_avisa_em_vez_de_publicar_pagina_vazia():
     with pytest.raises(ValueError, match="macrobrief.atualizar"):
-        montar_pagina([], PROXIMO, CONFIG, AGORA)
+        montar_pagina(indicadores([]), CONFIG, AGORA)
+
+
+@pytest.mark.parametrize("montar", [montar_pagina, montar_email])
+def test_pagina_e_email_mostram_dolar_e_selic(montar):
+    html = montar(indicadores([MARCO]), CONFIG, AGORA)
+
+    for texto in (
+        "Cotação de 17/12/2026",
+        "R$ 5,73",
+        "−0,75%",
+        "+0,90%",
+        "+3,22%",
+        "maior que 98% das registradas nos últimos 12 meses",
+        "13,75% ao ano",
+        "em vigor desde 17/09/2026. Antes, era de 14,00%",
+    ):
+        assert texto in html
+    assert "incomum" not in html
+
+
+@pytest.mark.parametrize("montar", [montar_pagina, montar_email])
+def test_dolar_e_selic_com_dados_faltando(montar):
+    novo = Dolar(date(2026, 12, 17), 5.7, None, None, None, None, None, None)
+    html = montar(indicadores([MARCO], dolar=novo, selic=Selic(13.75, None, None)), CONFIG, AGORA)
+    vazio = montar(indicadores([MARCO], dolar=None, selic=None), CONFIG, AGORA)
+
+    assert "indisponível" in html
+    assert "None" not in html
+    assert "em vigor desde" not in html
+    assert "Dólar</h2>" not in vazio
+    assert "Selic</h2>" not in vazio
+
+
+@pytest.mark.parametrize(
+    ("percentil", "texto"),
+    [
+        (100, "É a maior cotação dos últimos 12 meses."),
+        (99.6, "A cotação é maior que 99% das registradas nos últimos 12 meses."),
+        (0.4, "A cotação é maior que 1% das registradas nos últimos 12 meses."),
+        (0, "É a menor cotação dos últimos 12 meses."),
+        (None, ""),
+    ],
+)
+def test_posicao_do_dolar_nos_extremos(percentil, texto):
+    assert escrever_posicao_do_dolar(replace(DOLAR, percentil=percentil)) == texto
+
+
+def test_alerta_do_dolar_so_aparece_em_movimento_incomum():
+    queda = replace(DOLAR, variacao_dia=-1.8)
+
+    assert escrever_alerta_do_dolar(DOLAR, CONFIG) == ""
+    assert escrever_alerta_do_dolar(queda, CONFIG) == (
+        "A variação do dia foi incomum: passou de 1,50%,"
+        " limite calculado com os 60 dias úteis anteriores."
+    )
+    assert "foi incomum" in montar_pagina(indicadores([MARCO], dolar=queda), CONFIG, AGORA)

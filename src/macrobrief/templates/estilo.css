@@ -46,7 +46,7 @@ body {
   font: 400 1.0625rem/1.55 "Schibsted Grotesk", "Segoe UI", system-ui, sans-serif;
 }
 
-p { max-width: 42rem; margin: 0 0 0.75rem; }
+p { max-width: 42rem; margin: 0 0 0.75rem; text-wrap: pretty; }
 a { color: inherit; text-underline-offset: 0.2em; }
 a:hover { text-decoration-thickness: 2px; }
 :focus-visible { outline: 3px solid var(--abaixo); outline-offset: 3px; }
@@ -78,9 +78,10 @@ h1 {
 h2 { margin: 0 0 0.5rem; font-size: 1.5rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
 
 .numeros { display: flex; flex-wrap: wrap; gap: 1.25rem 3.5rem; margin: 2.25rem 0 1.25rem; }
+h2 + .numeros { margin-top: 1rem; }
 .numeros dt { color: var(--tinta-suave); font-size: 0.9375rem; }
 .numeros dd { margin: 0; font-size: 1.875rem; font-weight: 600; line-height: 1.25; }
-.frequencia { font-size: 1.1875rem; }
+.destaque { font-size: 1.1875rem; }
 .nota { color: var(--tinta-suave); font-size: 0.9375rem; }
 
 .grafico { display: block; width: 100%; height: auto; margin: 1.5rem 0; }
@@ -100,8 +101,6 @@ th:first-child, td:nth-child(5), th:nth-child(5) { text-align: left; }
 td:nth-child(5), th:nth-child(5) { padding-left: 1rem; }
 thead th { color: var(--tinta-suave); font-weight: 500; }
 tbody th { font-weight: 600; }
-
-.proximo { font-size: 1.1875rem; }
 
 footer { margin-top: 4rem; padding-top: 1.25rem; border-top: 1px solid var(--linha); color: var(--tinta-suave); font-size: 0.9375rem; }
 footer p { margin-bottom: 0.25rem; }

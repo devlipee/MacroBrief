@@ -17,6 +17,10 @@ on:
         type: choice
         options: ["não", completo, curto]
         default: "não"
+      simular_falha:
+        description: Simular falha, para testar o alerta
+        type: boolean
+        default: false
 
 # Uma execução por vez, para não gravar os dados em paralelo.
 concurrency:
@@ -113,3 +117,36 @@ jobs:
           EMAIL_DESTINATARIO: ${{ secrets.EMAIL_DESTINATARIO }}
       - name: Salvar os dados
         run: bash .github/scripts/dados.sh salvar
+
+  # Manda um sinal ao Healthchecks.io. Se vier uma falha, ou se nenhum sinal chegar no
+  # horário, ele avisa por e-mail. Fica fora do GitHub para funcionar se o robô parar.
+  avisar:
+    needs: [gerar, publicar, enviar]
+    if: ${{ !cancelled() && github.event_name != 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Avisar o monitor
+        run: |
+          if [ -z "$MONITOR" ]; then
+            echo "HEALTHCHECKS_URL não definida. Monitoramento desligado."
+            exit 0
+          fi
+          sinal="$MONITOR/fail"
+          if [ "$RESULTADOS" = "success success success" ] && [ "$SIMULAR" != "true" ]; then
+            sinal="$MONITOR"
+          fi
+          resposta=$(curl -fsS --max-time 10 --retry 5 \
+            --data-raw "gerar, publicar, enviar: $RESULTADOS. $EXECUCAO" "$sinal")
+          # Com o endereço errado, o site também responde 200, mas com outro texto.
+          if [ "$resposta" != "OK" ]; then
+            echo "::error::O monitor não reconheceu o sinal. Confira HEALTHCHECKS_URL."
+            exit 1
+          fi
+          echo "Sinal enviado. Resultados: $RESULTADOS"
+        env:
+          MONITOR: ${{ secrets.HEALTHCHECKS_URL }}
+          RESULTADOS: ${{ join(needs.*.result, ' ') }}
+          SIMULAR: ${{ inputs.simular_falha }}
+          EXECUCAO: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

@@ -92,6 +92,16 @@ Cada pessoa recebe uma mensagem separada, sem ver os outros endereços. Inclua s
 
 A chave do Brevo tem data de vencimento e também expira após 90 dias sem uso. Se os e-mails pararem, confira isso primeiro.
 
+## Receber alertas (opcional)
+
+No fim de cada execução agendada, o robô manda um sinal ao [Healthchecks.io](https://healthchecks.io). Ele avisa por e-mail em dois casos: se uma etapa falhar ou se nenhum sinal chegar no horário.
+
+1. Crie um check do tipo **Cron**, com a expressão `17 7 * * 1-5`, o fuso `America/Sao_Paulo` e tolerância (grace time) de 4 horas.
+2. Cadastre o endereço do check no GitHub, com o nome `HEALTHCHECKS_URL`.
+3. Para testar, use **Actions → Boletim → Run workflow** e marque "Simular falha".
+
+A tolerância de 4 horas dá tempo para as execuções seguintes da manhã corrigirem uma que falte. Sem o secret, o monitoramento fica desligado.
+
 ## Rodar os testes
 
 ```powershell

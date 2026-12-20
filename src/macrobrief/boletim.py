@@ -1,11 +1,13 @@
 """Monta a página e o e-mail do boletim: python -m macrobrief.boletim"""
 
+import re
 import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
+from markupsafe import Markup, escape
 
 from macrobrief import formatos, grafico
 from macrobrief.banco import abrir_banco
@@ -35,7 +37,11 @@ def montar_pagina(
         for formato in (grafico.CELULAR, grafico.COMPUTADOR)
     ]
     return AMBIENTE.get_template("pagina.html.j2").render(
-        **conteudo, surpresas=surpresas, svgs=svgs, agora=agora
+        **conteudo,
+        texto_com_destaques=destacar_valores(texto.texto, _valores_principais(indicadores)),
+        surpresas=surpresas,
+        svgs=svgs,
+        agora=agora,
     )
 
 
@@ -81,6 +87,26 @@ def _conteudo(indicadores: Indicadores, texto: Resumo, config: dict[str, Any]) -
         "endereco": config["site"]["endereco"],
         "repositorio": config["site"]["repositorio"],
     }
+
+
+def _valores_principais(indicadores: Indicadores) -> list[str]:
+    """IPCA, dólar e Selic, escritos como aparecem no resumo."""
+    ipca, dolar, selic = indicadores.surpresas[-1].realizado, indicadores.dolar, indicadores.selic
+    return [
+        *([formatos.porcentagem(ipca)] if ipca is not None else []),
+        *([formatos.reais(dolar.cotacao)] if dolar else []),
+        *([formatos.porcentagem(selic.meta)] if selic else []),
+    ]
+
+
+def destacar_valores(texto: str, valores: list[str]) -> Markup:
+    """Põe em negrito a primeira vez que cada valor aparece. O resto do texto não vira HTML."""
+    html = str(escape(texto))
+    for valor in dict.fromkeys(valores):
+        # Sem isto, 3,75% seria encontrado dentro de 13,75%.
+        inteiro = rf"(?<![\d,.]){re.escape(valor)}(?!\d)"
+        html = re.sub(inteiro, f"<strong>{valor}</strong>", html, count=1)
+    return Markup(html)
 
 
 def escrever_manchete(s: Surpresa) -> str:

@@ -5,6 +5,7 @@ from datetime import UTC, date, datetime
 import pytest
 
 from macrobrief.boletim import (
+    destacar_valores,
     escrever_alerta_do_dolar,
     escrever_frequencia,
     escrever_manchete,
@@ -42,6 +43,7 @@ SEM_IPCA = replace(
     surpresa_padronizada=None,
     classificacao=None,
 )
+SEM_MARCO = replace(SEM_IPCA, mes_referencia=MARCO.mes_referencia)
 PROXIMO = ProximoIpca(
     mes_referencia=date(2026, 12, 1),
     divulgado_em=datetime(2027, 1, 12, 12, tzinfo=UTC),
@@ -105,6 +107,31 @@ def test_dado_ausente_aparece_como_indisponivel():
     assert "<dd>indisponível</dd>" in html
     assert "None" not in html
     assert "Próximo IPCA" not in html
+
+
+@pytest.mark.parametrize(
+    ("classificacao", "titulo"),
+    [
+        ("acima", "Inflação de março fica <em>acima</em> do esperado"),
+        ("abaixo", "Inflação de março fica <em>abaixo</em> do esperado"),
+        ("em linha", "Inflação de março fica <em>em linha</em> com o esperado"),
+        (None, "Inflação de março ainda <em>sem comparação</em> com o esperado"),
+    ],
+)
+def test_titulo_da_pagina_diz_o_resultado_certo(classificacao, titulo):
+    s = replace(MARCO, classificacao=classificacao) if classificacao else SEM_MARCO
+
+    assert f"<h1>{titulo}</h1>" in montar_pagina(indicadores([s]), TEXTO, CONFIG, AGORA)
+
+
+def test_destaca_so_a_primeira_vez_de_cada_valor_inteiro():
+    texto = "IPCA de 3,75%, projeção de 3,75%. Selic em 13,75%. <b>"
+
+    assert destacar_valores("Selic em 13,75%.", ["3,75%"]) == "Selic em 13,75%."
+    assert destacar_valores(texto, ["3,75%", "13,75%"]) == (
+        "IPCA de <strong>3,75%</strong>, projeção de 3,75%."
+        " Selic em <strong>13,75%</strong>. &lt;b&gt;"
+    )
 
 
 def test_pagina_funciona_sem_javascript_e_sem_outros_sites():

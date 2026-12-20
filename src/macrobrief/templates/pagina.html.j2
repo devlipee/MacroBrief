@@ -1,3 +1,7 @@
+{# Separa o número da unidade, que aparece menor. #}
+{% macro medida(valor, unidade) %}
+{% if valor is none %}{{ f.INDISPONIVEL }}{% else %}{{ valor }}<span class="unidade">{{ unidade }}</span>{% endif %}
+{% endmacro %}
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -12,109 +16,150 @@
 </style>
 </head>
 <body>
+{# As datas abreviadas são para os olhos; o leitor de tela recebe a data completa. #}
 <header class="topo">
-  <p class="marca">MacroBrief</p>
-  <p>Atualizado em <time datetime="{{ agora.isoformat(timespec='minutes') }}">{{ f.dia_em_brasilia(agora) }} às {{ f.hora_em_brasilia(agora) }}</time></p>
+  <p class="editoria">Economia brasileira</p>
+  <p class="marca">Macro<i>Brief</i></p>
+  <p class="atualizacao">
+    <span class="so-leitor">Atualizado em <time datetime="{{ agora.isoformat(timespec='minutes') }}">{{ f.dia_em_brasilia(agora) }} às {{ f.hora_em_brasilia(agora) }}</time></span>
+    <span class="icone icone-relogio" aria-hidden="true"></span>
+    <span aria-hidden="true">{{ f.dia_abreviado(agora.astimezone(f.BRASILIA)) }} • {{ f.hora_em_brasilia(agora) }}</span>
+  </p>
 </header>
 
 <main>
-  <section class="abertura">
-    <h1>{{ manchete }}</h1>
-    <dl class="numeros">
-      <div><dt>IPCA de {{ f.mes_por_extenso(ultima.mes_referencia) }}</dt><dd>{{ f.porcentagem(ultima.realizado) }}</dd></div>
-      <div><dt>O mercado esperava</dt><dd>{{ f.porcentagem(ultima.esperado) }}</dd></div>
-      <div><dt>Surpresa</dt><dd>{{ f.pontos(ultima.surpresa) }}</dd></div>
-    </dl>
-{% if frequencia %}
-    <p class="destaque">{{ frequencia }}</p>
-{% endif %}
-    <p class="nota">Divulgado pelo IBGE em {{ f.dia_em_brasilia(ultima.divulgado_em) }}. Expectativa: mediana da pesquisa Focus de {{ f.dia(ultima.data_pesquisa) }}.</p>
-  </section>
-
-  <section>
-    <h2>Resumo</h2>
-    <p class="destaque">{{ texto }}</p>
-{% if texto_da_ia %}
-    <p class="nota">Texto escrito por inteligência artificial (Gemini). Os números e as comparações são calculados e inseridos pelo programa.</p>
+  <section class="abertura {{ (ultima.classificacao or 'sem dado') | replace(' ', '-') }}">
+    <div>
+{% set mes = f.MESES[ultima.mes_referencia.month - 1] %}
+{% if ultima.classificacao %}
+      <h1>Inflação de {{ mes }} fica <em>{{ ultima.classificacao }}</em> {{ "com o" if ultima.classificacao == "em linha" else "do" }} esperado</h1>
 {% else %}
-    <p class="nota">Texto padrão, montado pelo programa sem inteligência artificial.</p>
+      <h1>Inflação de {{ mes }} ainda <em>sem comparação</em> com o esperado</h1>
 {% endif %}
+      <p class="nota">Divulgado pelo IBGE em {{ f.dia_em_brasilia(ultima.divulgado_em) }}. Expectativa: mediana da pesquisa Focus de {{ f.dia(ultima.data_pesquisa) }}.</p>
+    </div>
+    <dl class="numeros">
+{% for rotulo, valor, unidade, classe in [
+  ("IPCA mensal", none if ultima.realizado is none else f.numero(ultima.realizado), "%", ""),
+  ("Mediana Focus", none if ultima.esperado is none else f.numero(ultima.esperado), "%", ""),
+  ("Surpresa", none if ultima.surpresa is none else f.numero(ultima.surpresa, sinal=True), " p.p.", "surpresa"),
+] %}
+      <div class="{{ classe }}{{ ' vazio' if valor is none }}"><dt>{{ rotulo }}</dt><dd>{{ medida(valor, unidade) | trim }}</dd></div>
+{% endfor %}
+    </dl>
   </section>
 
-  <section aria-labelledby="titulo-grafico">
-    <h2 id="titulo-grafico">Quanto o IPCA fugiu do esperado</h2>
-    <p>Diferença entre o IPCA de cada mês e o que o mercado esperava, em pontos percentuais (p.p.). A linha do zero é a expectativa.</p>
-{% for svg in svgs %}
-    {{ svg | safe }}
-{% endfor %}
-
-    <details>
-      <summary>Ver os {{ surpresas | length }} meses em tabela</summary>
-      <div class="rolagem" tabindex="0" role="region" aria-label="Tabela das surpresas do IPCA">
-        <table>
-          <thead>
-            <tr><th scope="col">Mês</th><th scope="col">IPCA</th><th scope="col">Esperado</th><th scope="col">Surpresa</th><th scope="col">Resultado</th><th scope="col">Pesquisa Focus</th></tr>
-          </thead>
-          <tbody>
-{% for s in surpresas | reverse %}
-            <tr><th scope="row">{{ f.mes_curto(s.mes_referencia) }}</th><td>{{ f.porcentagem(s.realizado) }}</td><td>{{ f.porcentagem(s.esperado) }}</td><td>{{ f.pontos(s.surpresa) }}</td><td>{{ s.classificacao or f.INDISPONIVEL }}</td><td>{{ f.dia(s.data_pesquisa) }}</td></tr>
-{% endfor %}
-          </tbody>
-        </table>
+  <div class="colunas">
+    <section class="historico" aria-labelledby="titulo-grafico">
+      <div class="cabecalho">
+        <h2 id="titulo-grafico">Surpresa do IPCA</h2>
+        <p class="nota">{{ f.periodo(surpresas[0].mes_referencia, ultima.mes_referencia) }}</p>
       </div>
-      <p class="nota">Os valores aparecem arredondados. A surpresa é calculada com todas as casas decimais.</p>
-    </details>
-  </section>
+      <p class="subtitulo">IPCA realizado menos a mediana do Focus, em pontos percentuais</p>
+{% for svg in svgs %}
+      {{ svg | safe }}
+{% endfor %}
+
+{% if frequencia %}
+{% set resultado, vezes = frequencia.rsplit(" em ", 1) %}
+      <p class="frequencia">{{ resultado }} em <strong>{{ vezes }}</strong></p>
+{% endif %}
+      <details>
+        <summary><span class="icone icone-tabela" aria-hidden="true"></span>Ver tabela</summary>
+        <div class="rolagem" tabindex="0" role="region" aria-label="Tabela das surpresas do IPCA">
+          <table>
+            <thead>
+              <tr><th scope="col">Mês</th><th scope="col">IPCA</th><th scope="col">Esperado</th><th scope="col">Surpresa</th><th scope="col">Resultado</th><th scope="col">Pesquisa Focus</th></tr>
+            </thead>
+            <tbody>
+{% for s in surpresas | reverse %}
+              <tr><th scope="row">{{ f.mes_curto(s.mes_referencia) }}</th><td>{{ f.porcentagem(s.realizado) }}</td><td>{{ f.porcentagem(s.esperado) }}</td><td>{{ f.pontos(s.surpresa) }}</td><td>{{ s.classificacao or f.INDISPONIVEL }}</td><td>{{ f.dia(s.data_pesquisa) }}</td></tr>
+{% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="nota">Os valores aparecem arredondados. A surpresa é calculada com todas as casas decimais.</p>
+      </details>
+    </section>
+
+    <div class="lateral">
+      <section>
+        <h2>Resumo do dia</h2>
+        <p class="resumo">{{ texto_com_destaques }}</p>
+{% if texto_da_ia %}
+        <p class="nota">Texto escrito por inteligência artificial (Gemini). Os números e as comparações são calculados e inseridos pelo programa.</p>
+{% else %}
+        <p class="nota">Texto padrão, montado pelo programa sem inteligência artificial.</p>
+{% endif %}
+      </section>
 
 {% if proximo %}
-  <section>
-    <h2>Próximo IPCA</h2>
-    <p class="destaque">O resultado de {{ f.mes_por_extenso(proximo.mes_referencia) }} sai em <strong>{{ f.dia_em_brasilia(proximo.divulgado_em) }}, às {{ f.hora_em_brasilia(proximo.divulgado_em) }}</strong>.
+      <section class="proximo">
+        <h2><span class="icone icone-calendario" aria-hidden="true"></span>Próximo IPCA</h2>
+        <p class="linha-dupla">
+          <span class="so-leitor">{{ f.dia_em_brasilia(proximo.divulgado_em) }}, às {{ f.hora_em_brasilia(proximo.divulgado_em) }}</span>
+          <strong class="valor" aria-hidden="true">{{ f.dia_abreviado(proximo.divulgado_em.astimezone(f.BRASILIA)) }}</strong>
+          <span aria-hidden="true">{{ f.hora_em_brasilia(proximo.divulgado_em) }}</span>
+        </p>
+        <p class="linha-dupla"><span class="rotulo">Projeção para {{ f.MESES[proximo.mes_referencia.month - 1] }}</span> <strong>{{ f.porcentagem(proximo.esperado) }}</strong></p>
 {% if proximo.esperado is not none %}
-      Até agora, o mercado espera <strong>{{ f.porcentagem(proximo.esperado) }}</strong>, segundo a pesquisa Focus de {{ f.dia(proximo.data_pesquisa) }}.
+        <p class="nota">Pesquisa Focus de {{ f.dia(proximo.data_pesquisa) }}.</p>
 {% endif %}
-    </p>
-  </section>
+      </section>
 {% endif %}
+    </div>
+  </div>
 
+{% if dolar or selic %}
+  <div class="mercado">
 {% if dolar %}
-  <section>
-    <h2>Dólar</h2>
-    <dl class="numeros">
-      <div><dt>Cotação de {{ f.dia(dolar.data) }}</dt><dd>{{ f.reais(dolar.cotacao) }}</dd></div>
-      <div><dt>No dia</dt><dd>{{ f.variacao(dolar.variacao_dia) }}</dd></div>
-      <div><dt>Em {{ regras_dolar.semana_dias }} dias úteis</dt><dd>{{ f.variacao(dolar.variacao_semana) }}</dd></div>
-      <div><dt>Em {{ regras_dolar.mes_dias }} dias úteis</dt><dd>{{ f.variacao(dolar.variacao_mes) }}</dd></div>
-    </dl>
+    <section>
+      <div class="linha-dupla">
+        <div class="indicador"><h2>Dólar</h2> <span class="rotulo">PTAX</span> <strong class="valor">{{ f.reais(dolar.cotacao) }}</strong></div>
+{% set parado = dolar.variacao_dia is none or f.numero(dolar.variacao_dia) == "0,00" %}
+        <p class="movimento{{ '' if parado else ' queda' if dolar.variacao_dia < 0 else ' alta' }}">{% if not parado %}<span class="icone icone-movimento" aria-hidden="true"></span>{% endif %}{{ f.variacao(dolar.variacao_dia) }} no dia</p>
+      </div>
 {% if alerta_dolar %}
-    <p class="destaque"><strong>{{ alerta_dolar }}</strong></p>
+      <p class="alerta"><strong>{{ alerta_dolar }}</strong></p>
 {% endif %}
-{% if posicao_dolar %}
-    <p class="destaque">{{ posicao_dolar }}</p>
+      <dl class="detalhes">
+        <div><dt>Em {{ regras_dolar.semana_dias }} dias úteis</dt><dd>{{ f.variacao(dolar.variacao_semana) }}</dd></div>
+        <div><dt>Em {{ regras_dolar.mes_dias }} dias úteis</dt><dd>{{ f.variacao(dolar.variacao_mes) }}</dd></div>
+        <div><dt>Média de {{ regras_dolar.media_movel_dias }} cotações</dt><dd>{{ f.reais(dolar.media_movel) }}</dd></div>
+      </dl>
+      <p class="nota">{% if posicao_dolar %}{{ posicao_dolar }} {% endif %}Cotação de {{ f.dia(dolar.data) }}, taxa oficial do Banco Central (PTAX), venda.</p>
+    </section>
 {% endif %}
-    <p class="nota">Taxa oficial do Banco Central (PTAX), venda. Média das últimas {{ regras_dolar.media_movel_dias }} cotações: {{ f.reais(dolar.media_movel) }}.</p>
-  </section>
-{% endif %}
-
 {% if selic %}
-  <section>
-    <h2>Selic</h2>
-    <p class="destaque">A meta é de <strong>{{ f.porcentagem(selic.meta) }} ao ano</strong>{% if selic.vigente_desde %}, em vigor desde {{ f.dia(selic.vigente_desde) }}. Antes, era de {{ f.porcentagem(selic.anterior) }}{% endif %}.</p>
-    <p class="nota">A Selic é a taxa básica de juros, definida pelo Comitê de Política Monetária (Copom) do Banco Central.</p>
-  </section>
+    <section>
+      <div class="linha-dupla">
+        <div class="indicador"><h2>Selic</h2> <strong class="valor">{{ f.numero(selic.meta) }}%<span class="unidade"> a.a.</span></strong></div>
+{% if selic.vigente_desde %}
+        <p class="rotulo">Desde {{ f.dia_abreviado(selic.vigente_desde) }}</p>
+{% endif %}
+      </div>
+      <p>A meta é de {{ f.porcentagem(selic.meta) }} ao ano{% if selic.vigente_desde %}, em vigor desde {{ f.dia(selic.vigente_desde) }}. Antes, era de {{ f.porcentagem(selic.anterior) }}{% endif %}.</p>
+      <p class="nota">A Selic é a taxa básica de juros, definida pelo Comitê de Política Monetária (Copom) do Banco Central.</p>
+    </section>
+{% endif %}
+  </div>
 {% endif %}
 
-  <section>
+  <section class="metodo">
     <h2>Como a conta é feita</h2>
-    <p>A surpresa é o IPCA divulgado pelo IBGE menos a mediana das projeções do Boletim Focus. A pesquisa usada é a última que já era pública no dia da divulgação. Diferenças de até {{ f.numero(tolerancia) }} ponto percentual contam como “em linha”.</p>
-    <p>A surpresa mostra quanto o resultado fugiu do esperado, não o motivo.</p>
-    <p><a href="{{ repositorio }}/blob/main/docs/indicadores.md">Leia as regras de cálculo</a> ou <a href="{{ repositorio }}">veja o código no GitHub</a>.</p>
+    <div>
+      <p>A surpresa é o IPCA divulgado pelo IBGE menos a mediana das projeções do Boletim Focus. A pesquisa usada é a última que já era pública no dia da divulgação. Diferenças de até {{ f.numero(tolerancia) }} ponto percentual contam como “em linha”.</p>
+      <p>A surpresa mostra quanto o resultado fugiu do esperado, não o motivo.</p>
+    </div>
   </section>
 </main>
 
 <footer>
-  <p>Fontes: Banco Central do Brasil (SGS e Expectativas de Mercado) e IBGE (calendário de divulgações).</p>
-  <p>Conteúdo informativo. Não é recomendação de investimento.</p>
+  <div>
+    <p>Fontes: Banco Central do Brasil (SGS e Expectativas de Mercado) e IBGE (calendário de divulgações).</p>
+    <p>Conteúdo informativo. Não é recomendação de investimento.</p>
+  </div>
+  <p class="links"><a href="{{ repositorio }}/blob/main/docs/indicadores.md">Metodologia</a> <span aria-hidden="true">•</span> <a href="{{ repositorio }}">GitHub</a></p>
 </footer>
 
 </body>

@@ -1,6 +1,46 @@
-{% macro proximo_ipca() %}
-{% if proximo %}
-  <tr><td style="padding-bottom:20px">O próximo IPCA, de {{ f.mes_por_extenso(proximo.mes_referencia) }}, sai em {{ f.dia_em_brasilia(proximo.divulgado_em) }}, às {{ f.hora_em_brasilia(proximo.divulgado_em) }}.{% if proximo.esperado is not none %} Até agora, o mercado espera {{ f.porcentagem(proximo.esperado) }}.{% endif %}</td></tr>
+{# Um modelo para os dois e-mails. Com a imagem do gráfico, é a edição do IPCA; sem ela, a diária. #}
+{# Os estilos ficam em cada elemento porque muitos programas de e-mail ignoram o CSS do cabeçalho. #}
+{% set serif = "Georgia, Times New Roman, serif" %}
+{% set sans = "Segoe UI, Helvetica, Arial, sans-serif" %}
+{% set fio = "border-top:1px solid " ~ cores["linha"] %}
+{% set secao = "margin:0 0 8px;font:normal 23px/29px " ~ serif ~ ";color:" ~ cores["tinta"] %}
+{% set paragrafo = "margin:0;font:normal 16px/25px " ~ sans ~ ";color:" ~ cores["tinta"] %}
+{% set nota = "margin:0;font:normal 14px/21px " ~ sans ~ ";color:" ~ cores["tinta-suave"] %}
+{% set largura = largura_imagem + 64 %}
+{# A cor segue a da página: azul para abaixo e queda, vermelho para o resto. #}
+{% set destaque = (ultima.classificacao or "") if url_imagem else titulo.partition(", com ")[2] %}
+{% set cor_destaque = cores["abaixo"] if destaque == "abaixo" or destaque.startswith("queda") else cores["marca"] %}
+{% macro numeros(itens, cor_do_ultimo) %}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;table-layout:fixed"><tr>
+{% for rotulo, valor in itens %}
+{% set vazio = valor == f.INDISPONIVEL %}
+      <td width="33%" valign="top" style="padding:0 4px 0 {{ '0' if loop.first else '14px' }};{% if not loop.first %}border-left:1px solid {{ cores['linha'] }};{% endif %}text-align:left">
+        <p style="{{ nota }}">{{ rotulo }}</p>
+        <p{% if not vazio %} class="valor"{% endif %} style="margin:2px 0 0;font:bold {{ '14px' if vazio else '23px' }}/30px {{ sans }};color:{{ cores['tinta-suave'] if vazio else cor_do_ultimo if loop.last else cores['tinta'] }}">{{ valor }}</p>
+      </td>
+{% endfor %}
+    </tr></table>
+{% endmacro %}
+{% macro bloco_dolar() %}
+{% if dolar %}
+  <tr><td style="padding:20px 0;{{ fio }}">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td valign="baseline"><h2 style="{{ secao }}">Dólar</h2></td>
+      <td valign="baseline" align="right" style="font:bold 23px/29px {{ sans }};color:{{ cores['tinta'] }};white-space:nowrap">{{ f.reais(dolar.cotacao) }}</td>
+    </tr></table>
+    <p style="padding-bottom:14px;{{ nota }}">Cotação de {{ f.dia(dolar.data) }} (PTAX, venda)</p>
+{{ numeros([
+  ("No dia", f.variacao(dolar.variacao_dia)),
+  (regras_dolar.semana_dias ~ " dias úteis", f.variacao(dolar.variacao_semana)),
+  (regras_dolar.mes_dias ~ " dias úteis", f.variacao(dolar.variacao_mes)),
+], cores["tinta"]) }}
+{% if alerta_dolar %}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:16px"><tr><td bgcolor="{{ cores['faixa'] }}" style="padding:10px 14px;background-color:{{ cores['faixa'] }};font:bold 15px/23px {{ sans }};color:{{ cores['tinta'] }}">{{ alerta_dolar }}</td></tr></table>
+{% endif %}
+{% if posicao_dolar %}
+    <p style="padding-top:14px;{{ nota }}">{{ posicao_dolar }}</p>
+{% endif %}
+  </td></tr>
 {% endif %}
 {% endmacro %}
 <!DOCTYPE html>
@@ -8,68 +48,73 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
 <title>{{ titulo }}</title>
+<style>
+/* Só ajustes para telas pequenas. Sem eles, o e-mail continua legível. */
+@media only screen and (max-width:540px) {
+  .borda { padding:0 !important; }
+  .folha { padding:0 18px 24px !important; }
+  .marca { font-size:32px !important; line-height:38px !important; }
+  .manchete { font-size:28px !important; line-height:33px !important; }
+  .valor { font-size:18px !important; line-height:26px !important; }
+}
+</style>
 </head>
-<body style="margin:0;padding:0;background:{{ cores['fundo'] }};color:{{ cores['tinta'] }};font-family:'Segoe UI',Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 16px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:{{ largura_imagem }}px;text-align:left">
-  <tr><td style="padding-bottom:20px;font-weight:bold">MacroBrief</td></tr>
-  <tr><td><h1 style="margin:0 0 20px;font-size:28px;line-height:1.2">{{ titulo }}</h1></td></tr>
+<body style="margin:0;padding:0;background-color:{{ cores['faixa'] }};color:{{ cores['tinta'] }};-webkit-text-size-adjust:100%">
+{# Trecho que aparece ao lado do assunto na caixa de entrada. #}
+<div style="display:none;overflow:hidden;max-height:0;max-width:0;opacity:0;mso-hide:all">{{ texto | truncate(120) }}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{{ cores['faixa'] }}"><tr><td class="borda" align="center" style="padding:24px 0">
+<!--[if mso]><table role="presentation" width="{{ largura }}" align="center" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="{{ cores['fundo'] }}" style="width:100%;max-width:{{ largura }}px;background-color:{{ cores['fundo'] }};border-top:4px solid {{ cores['marca'] }}"><tr><td class="folha" style="padding:0 32px 28px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;text-align:left">
+  <tr><td class="marca" align="center" style="padding:18px 0 16px;border-bottom:4px double {{ cores['tinta'] }};font:bold 38px/46px {{ serif }};letter-spacing:-1px;color:{{ cores['tinta'] }}">Macro<em style="color:{{ cores['marca'] }}">Brief</em></td></tr>
+  <tr><td style="padding:16px 0 0;font:bold 12px/18px {{ sans }};letter-spacing:1px;text-transform:uppercase;color:{{ cores['tinta-suave'] }}">{% if url_imagem %}Edição do IPCA · {{ f.mes_por_extenso(ultima.mes_referencia) }}{% else %}Boletim diário · Economia brasileira{% endif %}</td></tr>
+  <tr><td style="padding:10px 0 22px">
+    <h1 class="manchete" style="margin:0;font:normal 35px/41px {{ serif }};letter-spacing:-0.6px;color:{{ cores['tinta'] }}">{% if destaque %}{% set antes, _, depois = titulo.partition(destaque) %}{{ antes }}<em style="color:{{ cor_destaque }}">{{ destaque }}</em>{{ depois }}{% else %}{{ titulo }}{% endif %}</h1>
+  </td></tr>
 {% if url_imagem %}
-  <tr><td style="padding-bottom:16px">
-    <table role="presentation" cellpadding="0" cellspacing="0">
-{% for rotulo, valor in [
-  ("IPCA de " ~ f.mes_por_extenso(ultima.mes_referencia), f.porcentagem(ultima.realizado)),
-  ("O mercado esperava", f.porcentagem(ultima.esperado)),
+  <tr><td style="padding:20px 0;{{ fio }}">
+{{ numeros([
+  ("IPCA mensal", f.porcentagem(ultima.realizado)),
+  ("Mediana Focus", f.porcentagem(ultima.esperado)),
   ("Surpresa", f.pontos(ultima.surpresa)),
-] %}
-      <tr><td style="padding:2px 20px 2px 0;color:{{ cores['tinta-suave'] }}">{{ rotulo }}</td><td style="padding:2px 0;font-size:18px;font-weight:bold">{{ valor }}</td></tr>
-{% endfor %}
-    </table>
-  </td></tr>
+], cor_destaque) }}
 {% if frequencia %}
-  <tr><td style="padding-bottom:24px">{{ frequencia }}</td></tr>
+    <p style="padding-top:14px;{{ nota }}">{{ frequencia }}</p>
 {% endif %}
-{% endif %}
-  <tr><td style="padding-bottom:4px">{{ texto }}</td></tr>
-  <tr><td style="padding-bottom:24px;color:{{ cores['tinta-suave'] }};font-size:14px">{% if texto_da_ia %}Texto escrito por inteligência artificial (Gemini), com números calculados e inseridos pelo programa.{% else %}Texto padrão, montado pelo programa sem inteligência artificial.{% endif %}</td></tr>
-{% if url_imagem %}
-  <tr><td style="padding-bottom:20px"><img src="{{ url_imagem }}" width="{{ largura_imagem }}" alt="{{ resumo }}" style="display:block;width:100%;max-width:{{ largura_imagem }}px;height:auto;border:0"></td></tr>
-{% endif %}
-{% if url_imagem %}
-{{ proximo_ipca() }}
-{% endif %}
-{% if dolar %}
-  <tr><td><h2 style="margin:8px 0 8px;font-size:20px;line-height:1.2">Dólar</h2></td></tr>
-  <tr><td style="padding-bottom:12px">
-    <table role="presentation" cellpadding="0" cellspacing="0">
-{% for rotulo, valor in [
-  ("Cotação de " ~ f.dia(dolar.data), f.reais(dolar.cotacao)),
-  ("No dia", f.variacao(dolar.variacao_dia)),
-  ("Em " ~ regras_dolar.semana_dias ~ " dias úteis", f.variacao(dolar.variacao_semana)),
-  ("Em " ~ regras_dolar.mes_dias ~ " dias úteis", f.variacao(dolar.variacao_mes)),
-] %}
-      <tr><td style="padding:2px 20px 2px 0;color:{{ cores['tinta-suave'] }}">{{ rotulo }}</td><td style="padding:2px 0;font-size:18px;font-weight:bold">{{ valor }}</td></tr>
-{% endfor %}
-    </table>
   </td></tr>
-{% if alerta_dolar %}
-  <tr><td style="padding-bottom:12px;font-weight:bold">{{ alerta_dolar }}</td></tr>
+  <tr><td style="padding:24px 0;{{ fio }}"><img src="{{ url_imagem }}" width="{{ largura_imagem }}" alt="{{ resumo }}" style="display:block;width:100%;max-width:{{ largura_imagem }}px;height:auto;border:0;font:normal 15px/23px {{ sans }};color:{{ cores['tinta'] }}"></td></tr>
+{% else %}
+{{ bloco_dolar() }}
 {% endif %}
-{% if posicao_dolar %}
-  <tr><td style="padding-bottom:20px">{{ posicao_dolar }}</td></tr>
-{% endif %}
+  <tr><td style="padding:20px 0;{{ fio }}">
+    <h2 style="{{ secao }}">Resumo do dia</h2>
+    <p style="margin:0 0 10px;font:normal 18px/28px {{ serif }};color:{{ cores['tinta'] }}">{{ texto }}</p>
+    <p style="{{ nota }}">{% if texto_da_ia %}Texto escrito por inteligência artificial (Gemini), com números calculados e inseridos pelo programa.{% else %}Texto padrão, montado pelo programa sem inteligência artificial.{% endif %}</p>
+  </td></tr>
+{% if url_imagem %}
+{{ bloco_dolar() }}
 {% endif %}
 {% if selic %}
-  <tr><td><h2 style="margin:8px 0 8px;font-size:20px;line-height:1.2">Selic</h2></td></tr>
-  <tr><td style="padding-bottom:24px">A meta é de <strong>{{ f.porcentagem(selic.meta) }} ao ano</strong>{% if selic.vigente_desde %}, em vigor desde {{ f.dia(selic.vigente_desde) }}. Antes, era de {{ f.porcentagem(selic.anterior) }}{% endif %}.</td></tr>
+  <tr><td style="padding:20px 0;{{ fio }}">
+    <h2 style="{{ secao }}">Selic</h2>
+    <p style="{{ paragrafo }}">A meta é de <strong>{{ f.porcentagem(selic.meta) }} ao ano</strong>{% if selic.vigente_desde %}, em vigor desde {{ f.dia(selic.vigente_desde) }}. Antes, era de {{ f.porcentagem(selic.anterior) }}{% endif %}.</p>
+  </td></tr>
 {% endif %}
-{% if not url_imagem %}
-{{ proximo_ipca() }}
+{% if proximo %}
+  <tr><td style="padding:20px 0;{{ fio }}">
+    <h2 style="{{ secao }}">Próximo IPCA</h2>
+    <p style="{{ paragrafo }}">O próximo IPCA, de {{ f.mes_por_extenso(proximo.mes_referencia) }}, sai em {{ f.dia_em_brasilia(proximo.divulgado_em) }}, às {{ f.hora_em_brasilia(proximo.divulgado_em) }}.{% if proximo.esperado is not none %} Até agora, o mercado espera <strong>{{ f.porcentagem(proximo.esperado) }}</strong>.{% endif %}</p>
+  </td></tr>
 {% endif %}
-  <tr><td style="padding-bottom:28px"><a href="{{ endereco }}" style="color:{{ cores['abaixo'] }};font-weight:bold">Ver a página completa, com {{ "a tabela dos meses" if url_imagem else "o gráfico do IPCA" }}</a></td></tr>
-  <tr><td style="padding-top:16px;border-top:1px solid {{ cores['linha'] }};color:{{ cores['tinta-suave'] }};font-size:14px">{% if url_imagem %}p.p. = pontos percentuais. Expectativa: mediana da pesquisa Focus de {{ f.dia(ultima.data_pesquisa) }}.<br>{% endif %}Fontes: Banco Central do Brasil (SGS e Expectativas de Mercado) e IBGE (calendário de divulgações).<br>Conteúdo informativo. Não é recomendação de investimento.<br>Para deixar de receber, responda a este e-mail.</td></tr>
+  <tr><td style="padding:4px 0 28px">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="{{ cores['marca'] }}" style="background-color:{{ cores['marca'] }};mso-padding-alt:12px 18px"><a href="{{ endereco }}" style="display:inline-block;padding:12px 18px;font:bold 16px/22px {{ sans }};color:{{ cores['fundo'] }};text-decoration:none">Ver {{ "a tabela dos meses" if url_imagem else "o gráfico do IPCA" }} no site</a></td></tr></table>
+  </td></tr>
+  <tr><td style="padding-top:18px;border-top:4px double {{ cores['tinta'] }};{{ nota }}">{% if url_imagem %}p.p. = pontos percentuais. Expectativa: mediana da pesquisa Focus de {{ f.dia(ultima.data_pesquisa) }}.<br>{% endif %}Fontes: Banco Central do Brasil (SGS e Expectativas de Mercado) e IBGE (calendário de divulgações).<br>Conteúdo informativo. Não é recomendação de investimento.<br>Para deixar de receber, responda a este e-mail.</td></tr>
 </table>
+</td></tr></table>
+<!--[if mso]></td></tr></table><![endif]-->
 </td></tr></table>
 </body>
 </html>

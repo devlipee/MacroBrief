@@ -12,10 +12,10 @@ Ele compara o IPCA com as projeções do Boletim Focus, acompanha o dólar e a S
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/imagens/boletim-escuro.png">
-  <img src="docs/imagens/boletim-claro.png" alt="Página do boletim: o IPCA de novembro de 2026 foi de 0,36%, em linha com o esperado, seguido do resumo e do gráfico com as surpresas dos últimos 24 meses">
+  <img src="docs/imagens/boletim-claro.png" alt="Página do boletim: o IPCA de novembro de 2026 foi de 0,36%, em linha com o esperado. Abaixo, o gráfico com as surpresas dos últimos 24 meses, o resumo do dia, a data do próximo IPCA, o dólar e a Selic">
 </picture>
 
-*Captura de 19/12/2026.*
+*Captura de 20/12/2026.*
 
 ## O que o boletim mostra
 

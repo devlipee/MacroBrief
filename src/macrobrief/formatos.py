@@ -46,8 +46,18 @@ def mes_curto(mes: date) -> str:
     return f"{MESES[mes.month - 1][:3]}/{mes:%y}"
 
 
+def periodo(inicio: date, fim: date) -> str:
+    """Intervalo de meses: dez/24 – nov/26."""
+    return mes_curto(fim) if inicio == fim else f"{mes_curto(inicio)} – {mes_curto(fim)}"
+
+
 def dia(data: date | None) -> str:
     return INDISPONIVEL if data is None else f"{data:%d/%m/%Y}"
+
+
+def dia_abreviado(data: date) -> str:
+    """Dia com o mês em letras: 12 jan 2027."""
+    return f"{data.day} {MESES[data.month - 1][:3]} {data.year}"
 
 
 def dia_em_brasilia(momento: datetime) -> str:
